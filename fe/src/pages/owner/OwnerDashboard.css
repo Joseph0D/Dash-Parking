@@ -152,7 +152,8 @@
   gap: 1rem;
   padding: 0.65rem 0.8rem;
   border-radius: var(--radius-sm);
-  background: #f4f7fa;
+  background: var(--color-surface-alt);
+  color: var(--color-text);
 }
 
 .owner-breakdown p {

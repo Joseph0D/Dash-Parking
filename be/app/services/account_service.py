@@ -95,6 +95,7 @@ def login(db: Session, data: LoginRequest) -> TokenResponse:
     if (
         row is None
         or row["password_hash"] is None
+        or row["role"] not in {"cliente", "dueno"}
         or not verify_password(data.password, row["password_hash"])
     ):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Correo o contraseña incorrectos")

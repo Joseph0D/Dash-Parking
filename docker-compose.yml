@@ -50,7 +50,8 @@ services:
     volumes:
       - ./be/app:/app/app
     command: >
-      sh -c "python -m app.scripts.seed &&
+      sh -c "python -m app.scripts.migrate_production &&
+             python -m app.scripts.seed &&
              python -m app.scripts.seed_parking &&
              uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
 

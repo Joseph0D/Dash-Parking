@@ -26,7 +26,7 @@ const FEATURES = [
   },
   {
     title: "Gestión para propietarios",
-    description: "Registra tu parqueadero, ubicación, horarios, espacios y tarifas por categoría.",
+    description: "Gestiona tus parqueaderos, horarios, espacios, tarifas y accesos del equipo.",
   },
   {
     title: "Administración conectada",
@@ -36,6 +36,7 @@ const FEATURES = [
 
 function panelPath(role: UserRole): string {
   if (role === "owner") return "/owner";
+  if (role === "platform_owner") return "/platform";
   if (role === "admin" || role === "operator") return "/admin";
   return "/cuenta";
 }
@@ -61,7 +62,7 @@ export function LandingPage() {
                   Ir a mi panel
                 </button>
               ) : (
-                <Link className="btn btn--ghost" to="/registro">Crear cuenta</Link>
+                <Link className="btn btn--ghost" to="/login">Ingresar</Link>
               )}
             </div>
           </div>
@@ -143,7 +144,7 @@ export function LandingPage() {
           <details>
             <summary>Cliente: registrarse y reservar</summary>
             <div><ol>
-              <li>En Crear cuenta, selecciona Cliente y completa tus datos.</li>
+              <li>En Ingresar, selecciona Crear una cuenta y completa tus datos.</li>
               <li>Registra un vehículo desde Mi cuenta.</li>
               <li>En Disponibilidad elige parqueadero, tipo de vehículo y horario.</li>
               <li>Escoge un espacio libre, selecciona tu vehículo y confirma la reserva.</li>
@@ -151,18 +152,19 @@ export function LandingPage() {
             </ol></div>
           </details>
           <details>
-            <summary>Dueño: publicar un parqueadero</summary>
+            <summary>Dueño: administrar sus parqueaderos</summary>
             <div><ol>
-              <li>En Crear cuenta, selecciona Dueño de parqueadero.</li>
+              <li>El dueño de la plataforma te entrega una cuenta de acceso.</li>
+              <li>Inicia sesión y cambia la contraseña temporal.</li>
               <li>Desde Mis parqueaderos, pulsa Crear parqueadero.</li>
               <li>Completa identificación y dirección; confirma el punto en el mapa.</li>
               <li>Configura horarios y define cantidad de espacios y tarifa para cada categoría.</li>
-              <li>Guarda para que los clientes puedan consultar y reservar tus espacios.</li>
+              <li>En Administradores, asigna cada cuenta solo a los parqueaderos que operará.</li>
             </ol></div>
           </details>
           <details>
             <summary>Administrador y operador</summary>
-            <div><p>Inicia sesión con una cuenta autorizada para consultar ocupación, registrar ingresos y salidas, administrar tarifas y revisar reportes.</p></div>
+            <div><p>Inicia sesión con la cuenta temporal que te entregó el dueño. Cambia la contraseña y elige uno de los parqueaderos asignados; las operaciones quedan limitadas a esa asignación.</p></div>
           </details>
         </section>
 
@@ -172,7 +174,7 @@ export function LandingPage() {
             <a href="#parqueaderos">Parqueaderos</a>
             <a href="#reservas">Reservas</a>
             <a href="#manual">Guía rápida</a>
-            <Link to="/registro?tipo=dueno">Publica tu parqueadero</Link>
+            <Link to="/login">Acceso para propietarios</Link>
           </nav>
           <small>Gestiona tus cuentas y operaciones desde tu panel de Dash Parking.</small>
         </footer>

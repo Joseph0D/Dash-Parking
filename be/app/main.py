@@ -21,14 +21,17 @@ from app.routers import (
     accounts,
     auth,
     availability,
+    owner_administrators,
     owner_parking_lots,
     payments,
+    platform,
     rates,
     reports,
     reservas,
     reservations,
     sessions,
     spots,
+    staff,
     vehicles,
 )
 
@@ -59,6 +62,9 @@ app.include_router(auth.router)
 app.include_router(vehicles.router)
 app.include_router(availability.router)
 app.include_router(owner_parking_lots.router)
+app.include_router(owner_administrators.router)
+app.include_router(platform.router)
+app.include_router(staff.router)
 app.include_router(accounts.router)
 app.include_router(reservas.router)
 app.include_router(spots.router)

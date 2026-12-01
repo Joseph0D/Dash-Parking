@@ -13,6 +13,7 @@ from app.models.enums import SessionStatus, VehicleType
 class SessionEntryRequest(BaseModel):
     plate: str
     vehicle_type: VehicleType
+    parking_lot_id: uuid.UUID
 
 
 class SessionResponse(BaseModel):

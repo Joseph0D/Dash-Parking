@@ -13,8 +13,11 @@ export function getQrPass(sessionId: string): Promise<QRPass> {
   return apiRequest<QRPass>(`/api/v1/payments/qr/${sessionId}`);
 }
 
-export function validateQr(token: string): Promise<QRValidation> {
-  return apiRequest<QRValidation>("/api/v1/payments/qr/validate", { method: "POST", body: { token } });
+export function validateQr(token: string, parking_lot_id: string): Promise<QRValidation> {
+  return apiRequest<QRValidation>("/api/v1/payments/qr/validate", {
+    method: "POST",
+    body: { token, parking_lot_id },
+  });
 }
 
 export function chargeAfterQr(sessionId: string): Promise<Payment> {

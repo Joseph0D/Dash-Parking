@@ -22,8 +22,8 @@ interface AuthContextValue {
     phone: string,
     email: string,
     password: string,
-    accountType: "client" | "owner",
   ) => Promise<User>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<User>;
   logout: () => void;
 }
 
@@ -56,14 +56,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     phone: string,
     email: string,
     password: string,
-    accountType: "client" | "owner",
   ): Promise<User> {
     const response = await authApi.register(
-      name, surname, documentType, documentNumber, phone, email, password, accountType,
+      name, surname, documentType, documentNumber, phone, email, password,
     );
     setToken(response.access_token);
     setUser(response.user);
     return response.user;
+  }
+
+  async function changePassword(currentPassword: string, newPassword: string): Promise<User> {
+    const updatedUser = await authApi.changePassword(currentPassword, newPassword);
+    setUser(updatedUser);
+    return updatedUser;
   }
 
   function logout(): void {
@@ -72,7 +77,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, register, changePassword, logout }}>
       {children}
     </AuthContext.Provider>
   );

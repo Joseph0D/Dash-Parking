@@ -9,11 +9,10 @@ export function register(
   phone: string,
   email: string,
   password: string,
-  account_type: "client" | "owner" = "client",
 ): Promise<AuthResponse> {
   return apiRequest<AuthResponse>("/api/v1/auth/register", {
     method: "POST",
-    body: { name, surname, document_type, document_number, phone, email, password, account_type },
+    body: { name, surname, document_type, document_number, phone, email, password },
     auth: false,
   });
 }
@@ -47,4 +46,14 @@ export function confirmPasswordReset(
 
 export function me(): Promise<User> {
   return apiRequest<User>("/api/v1/auth/me");
+}
+
+export function changePassword(
+  current_password: string,
+  new_password: string,
+): Promise<User> {
+  return apiRequest<User>("/api/v1/auth/change-password", {
+    method: "POST",
+    body: { current_password, new_password },
+  });
 }

@@ -17,7 +17,7 @@ class RegisterRequest(BaseModel):
     phone: str | None = Field(default=None, pattern=r"^\d+$", max_length=30)
     email: EmailStr
     password: str = Field(..., min_length=8, max_length=100)
-    account_type: Literal["client", "owner"] = "client"
+    account_type: Literal["client"] = "client"
 
     @field_validator("password")
     @classmethod
@@ -41,8 +41,53 @@ class UserResponse(BaseModel):
     phone: str | None
     email: EmailStr
     role: UserRole
+    is_active: bool
+    must_change_password: bool
 
     model_config = {"from_attributes": True}
+
+
+class PasswordChangeRequest(BaseModel):
+    current_password: str = Field(..., min_length=1, max_length=100)
+    new_password: str = Field(..., min_length=8, max_length=100)
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_password_bytes(cls, value: str) -> str:
+        if len(value.encode("utf-8")) > 72:
+            raise ValueError("La contraseña no puede superar 72 bytes en UTF-8")
+        return value
+
+
+class ManagedAccountCreateRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=120)
+    surname: str = Field(..., min_length=2, max_length=120)
+    email: EmailStr
+
+
+class ParkingAdministratorCreateRequest(ManagedAccountCreateRequest):
+    parking_lot_ids: list[uuid.UUID] = Field(..., min_length=1)
+
+
+class ManagedParkingLotResponse(BaseModel):
+    id: uuid.UUID
+    name: str
+
+    model_config = {"from_attributes": True}
+
+
+class ManagedAccountResponse(BaseModel):
+    user: UserResponse
+    temporary_password: str
+
+
+class ParkingAdministratorResponse(BaseModel):
+    user: UserResponse
+    parking_lots: list[ManagedParkingLotResponse]
+
+
+class CreatedParkingAdministratorResponse(ManagedAccountResponse):
+    parking_lots: list[ManagedParkingLotResponse]
 
 
 class TokenResponse(BaseModel):

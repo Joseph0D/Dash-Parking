@@ -12,17 +12,22 @@ Nota de migración: reemplaza la versión en memoria del Sprint 0. La interfaz p
 """
 from __future__ import annotations
 
+import uuid
 from datetime import datetime, timezone
+from decimal import Decimal
 
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.models.enums import ReservationStatus, SessionStatus, SpotStatus
+from app.models.enums import ReservationStatus, SessionStatus, SpotStatus, VehicleType
 from app.models.parking_session import ParkingSession
+from app.models.parking_rate import ParkingRate
 from app.models.parking_spot import ParkingSpot
 from app.models.rate import Rate
 from app.models.reservation import Reservation
 from app.models.vehicle import Vehicle, normalize_plate
+from app.models.vehicle_category import VehicleCategory
+from app.services.availability_service import COLOMBIA_TZ
 from app.services.fee_service import calculate_amount
 
 
@@ -42,7 +47,43 @@ class NoActiveRateError(Exception):
     """Se lanza cuando no existe tarifa vigente para el tipo de vehículo (RF-005, CA-005.4)."""
 
 
-def register_entry(db: Session, vehicle: Vehicle) -> ParkingSession:
+class ReservationLotMismatchError(Exception):
+    """Se lanza cuando la reserva del vehículo corresponde a otro parqueadero."""
+
+
+def rate_per_hour_for_spot(
+    db: Session, spot: ParkingSpot, vehicle_type: VehicleType
+) -> Decimal | None:
+    if spot.parking_lot_id is None:
+        rate = db.execute(
+            select(Rate).where(Rate.vehicle_type == vehicle_type)
+        ).scalar_one_or_none()
+        return Decimal(rate.price_per_hour) if rate is not None else None
+
+    category_id = db.execute(
+        select(VehicleCategory.id).where(VehicleCategory.code == vehicle_type.value)
+    ).scalar_one_or_none()
+    if category_id is None:
+        return None
+
+    today = datetime.now(COLOMBIA_TZ).date()
+    rate = db.execute(
+        select(ParkingRate)
+        .where(
+            ParkingRate.parking_lot_id == spot.parking_lot_id,
+            ParkingRate.vehicle_category_id == category_id,
+            ParkingRate.valid_from <= today,
+            or_(ParkingRate.valid_to.is_(None), ParkingRate.valid_to >= today),
+        )
+        .order_by(ParkingRate.valid_from.desc())
+        .limit(1)
+    ).scalar_one_or_none()
+    return rate.price_per_minute * Decimal(60) if rate is not None else None
+
+
+def register_entry(
+    db: Session, vehicle: Vehicle, parking_lot_id: uuid.UUID | None = None
+) -> ParkingSession:
     """Registra el ingreso de un vehículo y le asigna un espacio disponible (RF-001, RF-002)."""
     active_session = db.execute(
         select(ParkingSession).where(
@@ -68,6 +109,13 @@ def register_entry(db: Session, vehicle: Vehicle) -> ParkingSession:
 
     if reservation is not None:
         spot = db.get(ParkingSpot, reservation.spot_id)
+        if (
+            parking_lot_id is not None
+            and (spot is None or spot.parking_lot_id != parking_lot_id)
+        ):
+            raise ReservationLotMismatchError(
+                "La reserva activa corresponde a otro parqueadero"
+            )
         reservation.status = ReservationStatus.COMPLETED
     else:
         reservation_in_window = (
@@ -95,6 +143,11 @@ def register_entry(db: Session, vehicle: Vehicle) -> ParkingSession:
                 ParkingSpot.vehicle_type == vehicle.vehicle_type,
                 ParkingSpot.status == SpotStatus.AVAILABLE,
                 ParkingSpot.is_active.is_(True),
+                *(
+                    [ParkingSpot.parking_lot_id == parking_lot_id]
+                    if parking_lot_id is not None
+                    else []
+                ),
                 ~reservation_in_window,
                 ~session_in_progress,
             )
@@ -120,13 +173,20 @@ def register_entry(db: Session, vehicle: Vehicle) -> ParkingSession:
     return session
 
 
-def get_active_session_for_plate(db: Session, plate: str) -> ParkingSession | None:
+def get_active_session_for_plate(
+    db: Session, plate: str, parking_lot_id: uuid.UUID | None = None
+) -> ParkingSession | None:
     normalized = normalize_plate(plate)
-    return db.execute(
+    query = (
         select(ParkingSession)
         .join(Vehicle, Vehicle.id == ParkingSession.vehicle_id)
         .where(Vehicle.plate == normalized, ParkingSession.status == SessionStatus.ACTIVE)
-    ).scalar_one_or_none()
+    )
+    if parking_lot_id is not None:
+        query = query.join(ParkingSpot, ParkingSpot.id == ParkingSession.spot_id).where(
+            ParkingSpot.parking_lot_id == parking_lot_id
+        )
+    return db.execute(query).scalar_one_or_none()
 
 
 def close_session(db: Session, session: ParkingSession) -> ParkingSession:
@@ -138,14 +198,14 @@ def close_session(db: Session, session: ParkingSession) -> ParkingSession:
     sesión nunca se cierre sin trazabilidad de cobro (RN-011).
     """
     now = datetime.now(timezone.utc)
-    rate = db.execute(
-        select(Rate).where(Rate.vehicle_type == session.vehicle.vehicle_type)
-    ).scalar_one_or_none()
-    if rate is None:
+    price_per_hour = rate_per_hour_for_spot(
+        db, session.spot, session.vehicle.vehicle_type
+    )
+    if price_per_hour is None:
         raise NoActiveRateError("No hay una tarifa configurada para este tipo de vehículo")
 
     session.exit_time = now
-    session.amount = calculate_amount(session.entry_time, rate.price_per_hour, now)
+    session.amount = calculate_amount(session.entry_time, price_per_hour, now)
     session.status = SessionStatus.COMPLETED
     session.spot.status = SpotStatus.AVAILABLE
 

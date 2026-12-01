@@ -232,8 +232,13 @@ no revela si una cuenta existe. Si falta la configuración requerida, el endpoin
 ## 11. Semillas y datos de demostración
 
 Los datos de ejemplo pertenecen al desarrollo local. `docker-compose.yml` invoca los scripts de
-seed para facilitar pruebas; `be/Dockerfile` no los ejecuta. Además, `seed.py` bloquea su uso
-cuando `APP_ENV=production`. No usar las cuentas o datos de demostración como identidad real ni
+seed para facilitar pruebas; `seed.py` bloquea su uso cuando `APP_ENV=production`. La imagen
+productiva aplica las migraciones y crea el dueño inicial de la plataforma a partir de
+`PLATFORM_OWNER_EMAIL` y `PLATFORM_OWNER_PASSWORD`. Si ese correo ya pertenece a una cuenta activa,
+el bootstrap la promueve y establece la contraseña configurada, que deberá cambiar al iniciar
+sesión; una cuenta inactiva requiere activación manual. Define ambas variables como secretos de
+despliegue y no las guardes en Git. Retira `PLATFORM_OWNER_PASSWORD` del entorno después del primer
+bootstrap confirmado. No usar las cuentas o datos de demostración como identidad real ni
 habilitarlos en un servicio público.
 
 ## 12. Pruebas y calidad

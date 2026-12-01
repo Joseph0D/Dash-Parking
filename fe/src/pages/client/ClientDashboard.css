@@ -86,12 +86,6 @@
   min-width: 150px;
 }
 
-.empty-state {
-  text-align: center;
-  padding: 2rem 1rem;
-  color: var(--color-text-muted);
-}
-
 .session-amount {
   font-size: 2rem;
   font-weight: 700;

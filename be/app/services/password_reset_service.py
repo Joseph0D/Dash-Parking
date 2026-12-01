@@ -144,6 +144,7 @@ def reset_password(db: Session, token: str, new_password: str) -> None:
         raise InvalidPasswordResetTokenError("El enlace no es válido o ya venció")
 
     user.password_hash = hash_password(new_password)
+    user.must_change_password = False
     reset_token.used_at = now
     db.execute(
         update(PasswordResetToken)

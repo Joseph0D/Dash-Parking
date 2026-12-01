@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timedelta, timezone
+
 from pydantic import SecretStr
 from sqlalchemy import select
 
@@ -9,8 +10,7 @@ from app.config import settings
 from app.core.security import verify_password
 from app.models.password_reset import PasswordResetAttempt, PasswordResetToken
 from app.models.user import User
-from app.services import email_service
-from app.services import password_reset_service
+from app.services import email_service, password_reset_service
 
 
 def _enable_test_smtp(monkeypatch):
@@ -42,7 +42,6 @@ def test_reset_request_is_generic_rate_limited_and_stores_only_token_hash(
             "password": "old-password-1",
         },
     )
-
     responses = [
         client.post(
             "/api/v1/auth/password-reset/request",
@@ -96,6 +95,11 @@ def test_password_reset_token_is_one_time_and_changes_login_password(
             "password": "old-password-1",
         },
     )
+    reset_user = db_session.execute(
+        select(User).where(User.email == "luis-reset@example.com")
+    ).scalar_one()
+    reset_user.must_change_password = True
+    db_session.commit()
     client.post(
         "/api/v1/auth/password-reset/request",
         json={"email": "luis-reset@example.com"},
@@ -127,6 +131,7 @@ def test_password_reset_token_is_one_time_and_changes_login_password(
     assert old_login.status_code == 401
     assert new_login.status_code == 200
     assert verify_password("new-password-1", user.password_hash)
+    assert user.must_change_password is False
 
 
 def test_expired_password_reset_token_is_rejected(client, db_session, monkeypatch):

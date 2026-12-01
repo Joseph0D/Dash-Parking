@@ -36,6 +36,7 @@ class QRPassResponse(BaseModel):
 
 class QRValidateRequest(BaseModel):
     token: str
+    parking_lot_id: uuid.UUID
 
 
 class QRValidateResponse(BaseModel):
@@ -48,6 +49,7 @@ class QRValidateResponse(BaseModel):
 
 class VehicleQRValidateRequest(BaseModel):
     token: str
+    parking_lot_id: uuid.UUID
 
 
 class VehicleQRValidateResponse(BaseModel):

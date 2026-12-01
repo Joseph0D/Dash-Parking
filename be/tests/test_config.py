@@ -28,6 +28,26 @@ def test_postgres_connection_url_is_normalized_for_psycopg():
     settings.validate_production_config()
 
 
+@pytest.mark.parametrize(
+    "raw_url",
+    [
+        "postgres://parking:secret@db.example.test/parking_v2?sslmode=require",
+        "postgresql://parking:secret@db.example.test/parking_v2?sslmode=require",
+    ],
+)
+def test_parking_database_url_is_normalized_for_psycopg(raw_url: str):
+    settings = _production_settings(
+        database_url=raw_url,
+        parking_database_url=raw_url,
+    )
+
+    expected = (
+        "postgresql+psycopg://parking:secret@db.example.test/parking_v2?sslmode=require"
+    )
+    assert settings.database_url == expected
+    assert settings.parking_database_url == expected
+
+
 def test_production_requires_tls_for_database_connection():
     settings = _production_settings(
         database_url="postgresql://parking:secret@db.example.test/parking"

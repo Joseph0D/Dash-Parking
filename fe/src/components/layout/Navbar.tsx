@@ -8,16 +8,31 @@ export function Navbar() {
   const navigate = useNavigate();
   const location = useLocation();
   const isHome = location.pathname === "/";
-  const isRolePanel = ["/cuenta", "/admin", "/owner"].some(
+  const isRolePanel = ["/cuenta", "/admin", "/owner", "/platform"].some(
     (path) => location.pathname === path || location.pathname.startsWith(`${path}/`),
   );
-
-  if (user && isRolePanel) return null;
 
   function handleLogout() {
     logout();
     navigate("/");
   }
+
+  if (user?.must_change_password) {
+    return (
+      <nav className="navbar">
+        <Link to="/" className="brand">
+          Dash<span>Parking</span>
+        </Link>
+        <ul className="nav-links">
+          <li>
+            <button className="nav-logout" onClick={handleLogout}>Salir</button>
+          </li>
+        </ul>
+      </nav>
+    );
+  }
+
+  if (user && isRolePanel) return null;
 
   return (
     <nav className={`navbar${isHome ? " navbar--home" : ""}`}>
@@ -35,7 +50,6 @@ export function Navbar() {
         ) : (
           <>
             <li><Link to="/disponibilidad">Reservar</Link></li>
-            {!user && <li><Link to="/registro?tipo=dueno">Soy dueño</Link></li>}
           </>
         )}
         <li>
@@ -50,16 +64,11 @@ export function Navbar() {
           </a>
         </li>
         {!user && (
-          <>
-            <li>
-              <Link to="/login">Ingresar</Link>
-            </li>
-            <li>
-              <Link to="/registro" className="btn-cta">
-                Crear cuenta
-              </Link>
-            </li>
-          </>
+          <li>
+            <Link to="/login" className="btn-cta">
+              Ingresar
+            </Link>
+          </li>
         )}
         {user && user.role === "client" && (
           <li>
@@ -72,6 +81,13 @@ export function Navbar() {
           <li>
             <Link to="/owner" className="btn-cta">
               Mis parqueaderos
+            </Link>
+          </li>
+        )}
+        {user && user.role === "platform_owner" && (
+          <li>
+            <Link to="/platform" className="btn-cta">
+              Administración de plataforma
             </Link>
           </li>
         )}

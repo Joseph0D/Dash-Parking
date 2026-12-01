@@ -14,7 +14,6 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
 from app.core.parking_auth import (
-    ROLE_ADMIN,
     ROLE_OWNER,
     Account,
     get_current_account,
@@ -33,7 +32,7 @@ from app.services import reserva_service as service
 
 router = APIRouter(prefix="/api/v1", tags=["reservas"])
 
-managers_only = require_roles(ROLE_OWNER, ROLE_ADMIN)
+managers_only = require_roles(ROLE_OWNER)
 
 
 @router.post(

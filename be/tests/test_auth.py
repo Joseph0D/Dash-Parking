@@ -30,6 +30,34 @@ def test_login_with_wrong_password_returns_401(client):
     assert response.status_code == 401
 
 
+def test_login_normalizes_email_case(client):
+    client.post(
+        "/api/v1/auth/register",
+        json={"name": "Ana", "email": "case@example.com", "password": "supersecret1"},
+    )
+
+    response = client.post(
+        "/api/v1/auth/login",
+        json={"email": "  CASE@example.com  ", "password": "supersecret1"},
+    )
+
+    assert response.status_code == 200
+
+
+def test_public_registration_rejects_privileged_roles(client):
+    response = client.post(
+        "/api/v1/auth/register",
+        json={
+            "name": "Unsafe",
+            "email": "unsafe@example.com",
+            "password": "supersecret1",
+            "account_type": "owner",
+        },
+    )
+
+    assert response.status_code == 422
+
+
 def test_me_requires_authentication(client):
     response = client.get("/api/v1/auth/me")
     assert response.status_code == 401

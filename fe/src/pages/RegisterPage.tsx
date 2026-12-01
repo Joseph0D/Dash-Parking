@@ -1,6 +1,6 @@
 /** Registro de clientes y dueños; los roles de operador y administrador no se asignan aquí. */
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { getErrorMessage } from "../api/errors";
 import { Button } from "../components/ui/Button";
@@ -10,7 +10,6 @@ import "./AuthPages.css";
 export function RegisterPage() {
   const { register } = useAuth();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
   const [name, setName] = useState("");
   const [surname, setSurname] = useState("");
   const [documentType, setDocumentType] = useState("CC");
@@ -18,9 +17,6 @@ export function RegisterPage() {
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [accountType, setAccountType] = useState<"client" | "owner">(
-    () => searchParams.get("tipo") === "dueno" ? "owner" : "client",
-  );
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -29,10 +25,10 @@ export function RegisterPage() {
     setError(null);
     setLoading(true);
     try {
-      const user = await register(
-        name, surname, documentType, documentNumber, phone, email, password, accountType,
+      await register(
+        name, surname, documentType, documentNumber, phone, email, password,
       );
-      navigate(user.role === "owner" ? "/owner" : "/cuenta");
+      navigate("/cuenta");
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -45,27 +41,12 @@ export function RegisterPage() {
       <Card className="auth-card">
         <h1>Crear cuenta</h1>
         <p className="subtitle">
-          {accountType === "owner"
-            ? "Crea tu cuenta para publicar y administrar parqueaderos"
-            : "Regístrate para reservar espacio y pagar desde la app"}
+          Regístrate para reservar espacio y pagar desde la app
         </p>
 
         {error && <div className="form-error">{error}</div>}
 
         <form onSubmit={handleSubmit}>
-          <div className="form-field">
-            <label htmlFor="account_type">Tipo de cuenta</label>
-            <select
-              id="account_type"
-              value={accountType}
-              onChange={(event) =>
-                setAccountType(event.target.value === "owner" ? "owner" : "client")
-              }
-            >
-              <option value="client">Cliente</option>
-              <option value="owner">Dueño de parqueadero</option>
-            </select>
-          </div>
           <div className="form-field">
             <label htmlFor="name">Nombres</label>
             <input id="name" required minLength={2} value={name} onChange={(e) => setName(e.target.value)} />

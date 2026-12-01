@@ -14,7 +14,7 @@ import { formatCurrency } from "../../utils/formatCurrency";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 
-export function FilterableDashboardPanel() {
+export function FilterableDashboardPanel({ parkingLotId }: { parkingLotId: string }) {
   const toast = useToast();
   const [data, setData] = useState<DashboardData | null>(null);
   const [vehicleType, setVehicleType] = useState<VehicleType | "">("");
@@ -26,6 +26,7 @@ export function FilterableDashboardPanel() {
     setLoading(true);
     try {
       const result = await reportsApi.getDashboard({
+        parking_lot_id: parkingLotId,
         vehicle_type: vehicleType || undefined,
         start_date: startDate || undefined,
         end_date: endDate || undefined,
@@ -41,7 +42,7 @@ export function FilterableDashboardPanel() {
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [parkingLotId]);
 
   function handleClearFilters() {
     setVehicleType("");

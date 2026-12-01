@@ -9,9 +9,9 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_current_user, require_staff
+from app.core.deps import get_current_user, require_parking_lot_access, require_staff
 from app.database import get_db
-from app.models.enums import PaymentStatus
+from app.models.enums import PaymentStatus, UserRole
 from app.models.parking_session import ParkingSession
 from app.models.user import User
 from app.schemas.payment import (
@@ -25,6 +25,7 @@ from app.schemas.payment import (
     VirtualPaymentRequest,
 )
 from app.services.fee_service import elapsed_seconds
+from app.services.parking_service import NoActiveRateError
 from app.services.payment_service import (
     SessionAlreadyPaidError,
     SessionNotActiveError,
@@ -33,7 +34,6 @@ from app.services.payment_service import (
     pay_virtual,
     pay_with_cash,
 )
-from app.services.parking_service import NoActiveRateError
 from app.services.qr_service import (
     InvalidQRTokenError,
     InvalidVehicleQRTokenError,
@@ -49,8 +49,15 @@ def _get_owned_session(db: Session, session_id: uuid.UUID, current_user: User) -
     session = db.get(ParkingSession, session_id)
     if session is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sesión no encontrada")
-    if current_user.role.value == "client" and session.vehicle.owner_id != current_user.id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No puedes pagar esta sesión")
+    if current_user.role == UserRole.CLIENT:
+        if session.vehicle.owner_id != current_user.id:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sesión no encontrada")
+    elif current_user.role in {UserRole.ADMIN, UserRole.OPERATOR}:
+        if session.spot.parking_lot_id is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sesión no encontrada")
+        require_parking_lot_access(db, current_user, session.spot.parking_lot_id)
+    else:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No tienes permisos para esta sesión")
     return session
 
 
@@ -76,13 +83,16 @@ def pay_virtual_endpoint(
 @router.post("/cash", response_model=PaymentResponse)
 def pay_cash_endpoint(
     payload: CashPaymentRequest,
-    _staff: User = Depends(require_staff),
+    staff: User = Depends(require_staff),
     db: Session = Depends(get_db),
 ) -> PaymentResponse:
     """Cobro manual en efectivo desde el panel de administración (RF-006)."""
     session = db.get(ParkingSession, payload.session_id)
     if session is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sesión no encontrada")
+    if session.spot.parking_lot_id is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sesión no encontrada")
+    require_parking_lot_access(db, staff, session.spot.parking_lot_id)
     try:
         payment = pay_with_cash(db, session)
     except (SessionNotActiveError, SessionAlreadyPaidError, NoActiveRateError) as exc:
@@ -101,7 +111,7 @@ def get_qr_pass(session_id: uuid.UUID, current_user: User = Depends(get_current_
 @router.post("/qr/validate", response_model=QRValidateResponse)
 def validate_qr(
     payload: QRValidateRequest,
-    _staff: User = Depends(require_staff),
+    staff: User = Depends(require_staff),
     db: Session = Depends(get_db),
 ) -> QRValidateResponse:
     """El operario valida el QR mostrado por el cliente para proceder al cobro (RF-015)."""
@@ -109,6 +119,12 @@ def validate_qr(
         session = validate_qr_token(db, payload.token)
     except InvalidQRTokenError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+    if session.spot.parking_lot_id is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sesión no encontrada")
+    if session.spot.parking_lot_id != payload.parking_lot_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sesión no encontrada")
+    require_parking_lot_access(db, staff, session.spot.parking_lot_id)
 
     return QRValidateResponse(
         session_id=session.id,
@@ -122,9 +138,10 @@ def validate_qr(
 @router.post("/qr/vehicle/validate", response_model=VehicleQRValidateResponse)
 def validate_vehicle_qr_endpoint(
     payload: VehicleQRValidateRequest,
-    _staff: User = Depends(require_staff),
+    staff: User = Depends(require_staff),
     db: Session = Depends(get_db),
 ) -> VehicleQRValidateResponse:
+    require_parking_lot_access(db, staff, payload.parking_lot_id)
     try:
         vehicle = validate_vehicle_qr(db, payload.token)
     except InvalidVehicleQRTokenError as exc:
@@ -137,11 +154,14 @@ def validate_vehicle_qr_endpoint(
 
 
 @router.post("/qr/{session_id}/charge", response_model=PaymentResponse)
-def charge_after_qr(session_id: uuid.UUID, _staff: User = Depends(require_staff), db: Session = Depends(get_db)) -> PaymentResponse:
+def charge_after_qr(session_id: uuid.UUID, staff: User = Depends(require_staff), db: Session = Depends(get_db)) -> PaymentResponse:
     """Cobra la sesión después de validar el QR (equivalente a efectivo/QR presencial)."""
     session = db.get(ParkingSession, session_id)
     if session is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sesión no encontrada")
+    if session.spot.parking_lot_id is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sesión no encontrada")
+    require_parking_lot_access(db, staff, session.spot.parking_lot_id)
     try:
         payment = pay_via_qr_session(db, session)
     except (SessionNotActiveError, SessionAlreadyPaidError, NoActiveRateError) as exc:

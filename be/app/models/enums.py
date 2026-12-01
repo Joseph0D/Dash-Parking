@@ -22,6 +22,7 @@ class UserRole(str, Enum):
     OPERATOR = "operator"
     OWNER = "owner"
     ADMIN = "admin"
+    PLATFORM_OWNER = "platform_owner"
 
 
 class SpotStatus(str, Enum):

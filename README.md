@@ -40,6 +40,8 @@ Ver detalle y justificación en [`CODING_STANDARDS.md`](CODING_STANDARDS.md).
 
 ## Documentación técnica
 
+- [Manual de usuario (PDF)](docs/manual-usuario.pdf)
+- [Manual de usuario editable (Markdown)](docs/manual-usuario.md)
 - [Manual técnico (PDF)](docs/manual-tecnico.pdf)
 - [Manual técnico editable (Markdown)](docs/manual-tecnico.md)
 - [Guía de despliegue público](docs/despliegue-publico.md)
@@ -62,7 +64,7 @@ dash-parking/
 │       ├── routers/             # Endpoints por dominio
 │       ├── services/            # Lógica de negocio (cobro, reservas, QR, pagos, reportes)
 │       ├── core/                # Seguridad (JWT/bcrypt) y dependencias de autorización
-│       └── scripts/seed.py      # Datos iniciales (admin, tarifas, espacios)
+│       └── scripts/seed.py      # Bootstrap de plataforma y datos locales de desarrollo
 ├── fe/                          # Frontend React + TypeScript
 │   └── src/
 │       ├── api/                 # Cliente HTTP tipado, un módulo por dominio

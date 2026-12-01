@@ -17,6 +17,7 @@ MIGRATION_FILES = (
     "005_uuid_reservation_constraints.sql",
     "006_password_reset.sql",
     "007_seed_vehicle_categories.sql",
+    "008_scoped_admin_accounts.sql",
 )
 MIGRATION_LOCK_ID = 815_720_241
 

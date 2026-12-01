@@ -8,7 +8,13 @@ import { formatCurrency } from "../../utils/formatCurrency";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 
-export function QrValidationPanel({ onChange }: { onChange: () => void }) {
+export function QrValidationPanel({
+  onChange,
+  parkingLotId,
+}: {
+  onChange: () => void;
+  parkingLotId: string;
+}) {
   const toast = useToast();
   const [token, setToken] = useState("");
   const [validated, setValidated] = useState<QRValidation | null>(null);
@@ -19,7 +25,7 @@ export function QrValidationPanel({ onChange }: { onChange: () => void }) {
     event.preventDefault();
     setLoading(true);
     try {
-      const result = await paymentsApi.validateQr(token);
+      const result = await paymentsApi.validateQr(token, parkingLotId);
       setValidated(result);
     } catch (err) {
       toast.error(getErrorMessage(err));

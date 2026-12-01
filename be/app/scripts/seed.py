@@ -1,8 +1,8 @@
 """
 Módulo: seed.py
-Qué: Crea datos iniciales: un administrador, tarifas por tipo de vehículo y espacios de ejemplo.
+Qué: Crea el usuario inicial de plataforma y datos locales de tarifas, categorías y espacios.
 Para qué: Que el equipo pueda levantar el sistema por primera vez y tener con qué probar
-          login de administrador, tarifas y flujo de ingreso sin cargar nada a mano.
+          el flujo de administración sin crear cuentas privilegiadas de demostración.
 Impacto: Si no corre, el sistema arranca sin tarifas (RF-005 fallaría con NoActiveRateError) y
          sin espacios (RF-002 fallaría con NoAvailableSpotError).
 
@@ -18,17 +18,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.core.security import hash_password
 from app.database import Base, SessionLocal, engine
 from app.models import *  # noqa: F401,F403
-from app.models.enums import SpotStatus, UserRole, VehicleType
+from app.models.enums import SpotStatus, VehicleType
 from app.models.parking_spot import ParkingSpot
 from app.models.rate import Rate
-from app.models.user import User
 from app.models.vehicle_category import VehicleCategory
-
-DEFAULT_ADMIN_EMAIL = "admin@dashparking.dev"
-DEFAULT_ADMIN_PASSWORD = "Admin123!"
+from app.scripts.bootstrap_platform_owner import ensure_platform_owner
 
 DEFAULT_RATES = {
     VehicleType.CAR: Decimal("4000"),
@@ -62,23 +58,6 @@ VEHICLE_CATEGORY_NAMES = {
     VehicleType.SCOOTER: "Patineta eléctrica",
     VehicleType.TRUCK: "Camión",
 }
-
-
-def seed_admin(db: Session) -> None:
-    existing = db.execute(
-        select(User).where(User.email == DEFAULT_ADMIN_EMAIL)
-    ).scalar_one_or_none()
-    if existing is not None:
-        print(f"[seed] Admin ya existe: {DEFAULT_ADMIN_EMAIL}")
-        return
-    admin = User(
-        name="Administrador Dash Parking",
-        email=DEFAULT_ADMIN_EMAIL,
-        password_hash=hash_password(DEFAULT_ADMIN_PASSWORD),
-        role=UserRole.ADMIN,
-    )
-    db.add(admin)
-    print(f"[seed] Admin creado: {DEFAULT_ADMIN_EMAIL} / {DEFAULT_ADMIN_PASSWORD}")
 
 
 def seed_vehicle_categories(db: Session) -> None:
@@ -136,7 +115,7 @@ def run() -> None:
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
-        seed_admin(db)
+        ensure_platform_owner(db)
         seed_vehicle_categories(db)
         seed_rates(db)
         seed_spots(db)

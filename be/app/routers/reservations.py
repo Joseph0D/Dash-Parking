@@ -7,12 +7,16 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app.core.deps import get_current_user
-from app.core.deps import require_staff
+from app.core.deps import (
+    accessible_parking_lot_ids,
+    get_current_user,
+    require_parking_lot_access,
+    require_staff,
+)
 from app.database import get_db
 from app.models.parking_lot import ParkingLot
 from app.models.parking_spot import ParkingSpot
@@ -22,8 +26,8 @@ from app.models.vehicle import Vehicle
 from app.schemas.reservation import ReservationCreateRequest, ReservationResponse
 from app.services.reservation_service import (
     NoAvailableSpotForReservationError,
-    ReservationInThePastError,
     ReservationCannotBeCancelledError,
+    ReservationInThePastError,
     cancel_reservation,
     create_reservation,
 )
@@ -113,12 +117,22 @@ def cancel(
 
 @router.get("", response_model=list[ReservationResponse])
 def list_reservations(
-    _staff: User = Depends(require_staff), db: Session = Depends(get_db)
+    parking_lot_id: uuid.UUID | None = Query(None),
+    staff: User = Depends(require_staff),
+    db: Session = Depends(get_db),
 ):
+    lot_ids = accessible_parking_lot_ids(db, staff)
+    if parking_lot_id is not None:
+        require_parking_lot_access(db, staff, parking_lot_id)
+        lot_ids = {parking_lot_id}
+    if not lot_ids:
+        return []
     reservations = (
         db.execute(
             select(Reservation)
+            .join(ParkingLot, ParkingLot.id == Reservation.parking_lot_id)
             .options(selectinload(Reservation.parking_lot))
+            .where(ParkingLot.id.in_(lot_ids))
             .order_by(Reservation.start_time.desc())
         )
         .scalars()

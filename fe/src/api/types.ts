@@ -4,7 +4,7 @@
  */
 
 export type VehicleType = "car" | "motorcycle" | "bicycle" | "electric_motorcycle" | "scooter" | "truck";
-export type UserRole = "client" | "operator" | "owner" | "admin";
+export type UserRole = "client" | "operator" | "owner" | "admin" | "platform_owner";
 export type SpotStatus = "available" | "occupied" | "reserved";
 export type SessionStatus = "active" | "completed";
 export type ReservationStatus = "confirmed" | "cancelled" | "completed";
@@ -20,6 +20,8 @@ export interface User {
   phone: string | null;
   email: string;
   role: UserRole;
+  is_active: boolean;
+  must_change_password: boolean;
 }
 
 export interface AuthResponse {
@@ -174,6 +176,71 @@ export interface OwnerParkingLot extends ParkingLot {
   is_active: boolean;
   schedules: ParkingSchedule[];
   inventory: OwnerInventoryItem[];
+}
+
+export interface StaffParkingLot {
+  id: string;
+  name: string;
+  address: string;
+}
+
+export interface StaffParkingRate {
+  vehicle_category_id: string;
+  code: string;
+  name: string;
+  price_per_minute: string | null;
+  price_per_day: string | null;
+  price_per_month: string | null;
+}
+
+export interface ManagedParkingLot {
+  id: string;
+  name: string;
+}
+
+export interface ManagedAccount {
+  user: User;
+  temporary_password: string;
+}
+
+export interface PlatformClient {
+  id: string;
+  name: string;
+  surname: string | null;
+  document_type: string | null;
+  document_number: string | null;
+  phone: string | null;
+  email: string;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface PlatformOwner {
+  id: string;
+  name: string;
+  surname: string | null;
+  email: string;
+  is_active: boolean;
+  parking_lot_count: number;
+}
+
+export interface PlatformParkingLot {
+  id: string;
+  owner_id: string | null;
+  owner_name: string | null;
+  owner_email: string | null;
+  name: string;
+  identification: string;
+  address: string;
+  phone: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  total_capacity: number;
+  is_active: boolean;
+}
+
+export interface ParkingAdministrator extends ManagedAccount {
+  parking_lots: ManagedParkingLot[];
 }
 
 export interface OwnerParkingLotDashboard {

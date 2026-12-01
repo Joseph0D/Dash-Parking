@@ -189,11 +189,16 @@ completa los datos vacíos de la base nueva. Es idempotente y no falla si la bas
 
 | Rol | Correo | Contraseña |
 |---|---|---|
-| Administrador | `admin@dashparking.dev` | `Admin123!` |
-| Dueño (propietario del parqueadero 1) | `dueno@dashparking.dev` | `Dueno123!` |
 | Cliente (los 13 usuarios del dump, p. ej. `andres.gomez@correo.com`) | su correo | `Cliente123!` |
 
-Cámbialas en cualquier despliegue real (`DEMO_CLIENT_PASSWORD` permite cambiar la de clientes).
+La cuenta de demostración `admin@dashparking.dev` queda sin contraseña y no puede iniciar sesión.
+Los usuarios cliente con contraseña faltante reciben `Cliente123!` solo en desarrollo
+(`DEMO_CLIENT_PASSWORD` permite cambiarla). No ejecutes este seed en producción.
+
+La cuenta dueña de la plataforma se crea desde `PLATFORM_OWNER_EMAIL` y
+`PLATFORM_OWNER_PASSWORD` en el entorno de despliegue; nunca guardes su contraseña en Git.
+Dueños y administradores creados desde los paneles reciben contraseñas temporales de un solo
+uso y deben cambiarlas al iniciar sesión.
 
 ## Ciclo del espacio y API (migración 003)
 

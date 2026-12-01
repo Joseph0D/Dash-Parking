@@ -79,7 +79,7 @@ def get_current_account(
         .mappings()
         .first()
     )
-    if row is None:
+    if row is None or row["role"] not in {ROLE_CLIENT, ROLE_OWNER}:
         raise credentials_error
     return Account(**row)
 

@@ -22,7 +22,15 @@ export function LoginPage() {
     try {
       const user = await login(email, password);
       navigate(
-        user.role === "client" ? "/cuenta" : user.role === "owner" ? "/owner" : "/admin",
+        user.must_change_password
+          ? "/cambiar-contrasena"
+          : user.role === "client"
+            ? "/cuenta"
+            : user.role === "owner"
+              ? "/owner"
+              : user.role === "platform_owner"
+                ? "/platform"
+                : "/admin",
       );
     } catch (err) {
       // CA-012.2: mensaje de error genérico, tal como lo entrega el backend (RN-020)

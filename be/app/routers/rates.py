@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.deps import require_admin
+from app.core.deps import require_platform_owner
 from app.database import get_db
 from app.models.rate import Rate
 from app.models.user import User
@@ -27,7 +27,7 @@ def list_rates(db: Session = Depends(get_db)) -> list[RateResponse]:
 @router.put("", response_model=RateResponse)
 def upsert_rate(
     payload: RateUpsertRequest,
-    _admin: User = Depends(require_admin),
+    _platform_owner: User = Depends(require_platform_owner),
     db: Session = Depends(get_db),
 ) -> RateResponse:
     """Crea o actualiza la tarifa vigente de un tipo de vehículo (RN-013: una vigente por tipo)."""

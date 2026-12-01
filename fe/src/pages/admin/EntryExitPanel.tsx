@@ -9,7 +9,13 @@ import { formatCurrency } from "../../utils/formatCurrency";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 
-export function EntryExitPanel({ onChange }: { onChange: () => void }) {
+export function EntryExitPanel({
+  onChange,
+  parkingLotId,
+}: {
+  onChange: () => void;
+  parkingLotId: string;
+}) {
   const toast = useToast();
   const [entryPlate, setEntryPlate] = useState("");
   const [entryType, setEntryType] = useState<VehicleType>("car");
@@ -25,7 +31,7 @@ export function EntryExitPanel({ onChange }: { onChange: () => void }) {
     event.preventDefault();
     setEntryLoading(true);
     try {
-      const session = await sessionsApi.registerEntry(entryPlate, entryType);
+      const session = await sessionsApi.registerEntry(entryPlate, entryType, parkingLotId);
       toast.success(`Vehículo ${session.plate} ingresado en el espacio ${session.spot_code}`);
       setEntryPlate("");
       onChange();
@@ -41,7 +47,7 @@ export function EntryExitPanel({ onChange }: { onChange: () => void }) {
     if (!entryQrToken) return;
     setEntryLoading(true);
     try {
-      const session = await sessionsApi.registerEntryByQr(entryQrToken);
+      const session = await sessionsApi.registerEntryByQr(entryQrToken, parkingLotId);
       toast.success(`Vehículo ${session.plate} ingresado por QR en el espacio ${session.spot_code}`);
       setEntryQrToken("");
       onChange();
@@ -57,7 +63,7 @@ export function EntryExitPanel({ onChange }: { onChange: () => void }) {
     setExitLoading(true);
     setExitSession(null);
     try {
-      const session = await sessionsApi.getSessionByPlate(exitPlate);
+      const session = await sessionsApi.getSessionByPlate(exitPlate, parkingLotId);
       setExitSession(session);
     } catch (err) {
       toast.error(getErrorMessage(err));

@@ -51,8 +51,12 @@ No se han creado cuentas, servicios ni despliegues. Antes de publicar, sigue est
 3. **Brevo:** desde la cuenta existente, genera una API key y verifica el correo remitente. No la
    pegues en el repositorio ni en el chat.
 4. **Render:** importa el Blueprint desde `render.yaml`. Antes de crear el servicio, completa los
-   valores marcados `sync: false` en el panel; el despliegue aplicará las migraciones antes de
-   arrancar la API. Despliegue automático está desactivado.
+   valores marcados `sync: false` en el panel; el despliegue aplicará las migraciones y creará la
+   cuenta inicial de plataforma antes de arrancar la API. Si el correo ya pertenece a una cuenta
+   activa, esa cuenta se promoverá, recibirá la contraseña configurada y deberá cambiarla al
+   iniciar sesión; una cuenta inactiva no se promueve automáticamente. `PLATFORM_OWNER_PASSWORD`
+   debe ser aleatoria y tener entre 16 y 72 bytes; elimínala del entorno después del primer
+   bootstrap. Despliegue automático está desactivado.
 5. **Render ↔ Vercel:** en Render configura `CORS_ORIGINS` y `FRONTEND_BASE_URL` con el dominio
    HTTPS exacto de Vercel. En Vercel reemplaza `VITE_API_BASE_URL` por la URL HTTPS de Render y
    vuelve a desplegar.
@@ -79,6 +83,8 @@ $rng.GetBytes($bytes)
 | `JWT_SECRET` | Secreto aleatorio de al menos 32 caracteres |
 | `CORS_ORIGINS` | Origen HTTPS exacto de Vercel, sin comodines |
 | `FRONTEND_BASE_URL` | URL HTTPS de Vercel; se usa en los enlaces de recuperación |
+| `PLATFORM_OWNER_EMAIL` | Correo para la cuenta dueña de la plataforma |
+| `PLATFORM_OWNER_PASSWORD` | Contraseña inicial temporal (16–72 bytes); retirarla tras el primer bootstrap |
 | `EMAIL_PROVIDER` | `brevo` (definida en `render.yaml`) |
 | `BREVO_API_KEY` | API key de Brevo |
 | `EMAIL_FROM_EMAIL` | Remitente verificado en Brevo |
@@ -96,7 +102,7 @@ $rng.GetBytes($bytes)
 - Render `/health` debe responder `{"status":"ok"}` y la URL del frontend debe cargar por HTTPS.
 - La primera petición tras inactividad puede tardar por la suspensión del plan gratuito; vuelve a
   intentar y comprueba los logs del servicio si persiste.
-- Confirma en los logs que el runner completó `000`, `004`, `005` y `006`. Si una migración falla,
+- Confirma en los logs que el runner completó las migraciones `000`, `004`–`008`. Si una migración falla,
   el contenedor no inicia; revisa el error antes de reintentar.
 - Exporta periódicamente la base fuera del proveedor y antes de cambios de esquema. No consideres
   la copia de la base gratuita como un plan de recuperación garantizado.

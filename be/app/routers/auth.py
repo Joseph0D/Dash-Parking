@@ -8,18 +8,19 @@ from __future__ import annotations
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.core.deps import get_current_user
+from app.core.deps import get_authenticated_user, get_current_user
 from app.core.security import create_access_token, hash_password, verify_password
 from app.database import get_db
 from app.models.enums import UserRole
 from app.models.user import User
 from app.schemas.auth import (
     LoginRequest,
+    PasswordChangeRequest,
     PasswordResetConfirmRequest,
     PasswordResetConfirmResponse,
     PasswordResetRequest,
@@ -46,9 +47,10 @@ class ProfileUpdateRequest(BaseModel):
     "/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED
 )
 def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> TokenResponse:
-    """Autoregistro limitado a cliente o dueño; los roles privilegiados no son asignables aquí."""
+    """Autoregistro público limitado a clientes."""
+    email = str(payload.email).strip().lower()
     existing = db.execute(
-        select(User).where(User.email == payload.email)
+        select(User).where(func.lower(User.email) == email)
     ).scalar_one_or_none()
     if existing is not None:
         raise HTTPException(
@@ -61,9 +63,9 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> TokenRe
         document_type=payload.document_type,
         document_number=payload.document_number,
         phone=payload.phone,
-        email=payload.email,
+        email=email,
         password_hash=hash_password(payload.password),
-        role=UserRole(payload.account_type),
+        role=UserRole.CLIENT,
     )
     db.add(user)
     try:
@@ -90,10 +92,15 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse
         status_code=status.HTTP_401_UNAUTHORIZED, detail="Credenciales inválidas"
     )
 
+    email = str(payload.email).strip().lower()
     user = db.execute(
-        select(User).where(User.email == payload.email)
+        select(User).where(func.lower(User.email) == email)
     ).scalar_one_or_none()
-    if user is None or not verify_password(payload.password, user.password_hash):
+    if (
+        user is None
+        or not user.is_active
+        or not verify_password(payload.password, user.password_hash)
+    ):
         raise generic_error
 
     token = create_access_token(user.id, user.role.value)
@@ -150,7 +157,25 @@ def confirm_password_reset(
 
 
 @router.get("/me", response_model=UserResponse)
-def me(current_user: User = Depends(get_current_user)) -> UserResponse:
+def me(current_user: User = Depends(get_authenticated_user)) -> UserResponse:
+    return UserResponse.model_validate(current_user)
+
+
+@router.post("/change-password", response_model=UserResponse)
+def change_password(
+    payload: PasswordChangeRequest,
+    current_user: User = Depends(get_authenticated_user),
+    db: Session = Depends(get_db),
+) -> UserResponse:
+    if not verify_password(payload.current_password, current_user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="La contraseña actual es incorrecta",
+        )
+    current_user.password_hash = hash_password(payload.new_password)
+    current_user.must_change_password = False
+    db.commit()
+    db.refresh(current_user)
     return UserResponse.model_validate(current_user)
 
 
@@ -160,8 +185,9 @@ def update_profile(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> UserResponse:
+    email = str(payload.email).strip().lower()
     existing = db.execute(
-        select(User).where(User.email == payload.email, User.id != current_user.id)
+        select(User).where(func.lower(User.email) == email, User.id != current_user.id)
     ).scalar_one_or_none()
     if existing is not None:
         raise HTTPException(
@@ -173,7 +199,7 @@ def update_profile(
     current_user.document_type = payload.document_type
     current_user.document_number = payload.document_number
     current_user.phone = payload.phone
-    current_user.email = payload.email
+    current_user.email = email
     db.commit()
     db.refresh(current_user)
     return UserResponse.model_validate(current_user)

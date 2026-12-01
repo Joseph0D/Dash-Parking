@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700" role="img" aria-labelledby="title desc">
+  <title id="title">Confirmación de reserva</title>
+  <desc id="desc">Resumen de una reserva antes de confirmarla, con vehículo seleccionado y precio estimado.</desc>
+  <rect width="1200" height="700" fill="#0b111b"/>
+  <rect x="160" y="58" width="880" height="585" rx="14" fill="#171f2d" stroke="#2b384b" stroke-width="2"/>
+  <text x="202" y="112" fill="#f3f6fb" font-family="Arial, sans-serif" font-size="30" font-weight="700">Reserva tu espacio</text>
+  <text x="202" y="146" fill="#aab8ca" font-family="Arial, sans-serif" font-size="17">Revisa el resumen y confirma solo si los datos son correctos.</text>
+  <rect x="202" y="176" width="796" height="250" rx="9" fill="#101722" stroke="#33445a" stroke-width="2"/>
+  <g font-family="Arial, sans-serif" font-size="18">
+    <g fill="#9eacbf">
+      <text x="232" y="221">Parqueadero</text><text x="232" y="267">Zona</text><text x="232" y="313">Desde</text>
+      <text x="232" y="359">Hasta</text><text x="232" y="405">Precio estimado</text>
+    </g>
+    <g fill="#f3f6fb" font-weight="700" text-anchor="end">
+      <text x="966" y="221">Parqueadero seleccionado</text><text x="966" y="267">Zona Carro</text>
+      <text x="966" y="313">Fecha y hora de inicio</text><text x="966" y="359">Fecha y hora de fin</text>
+      <text x="966" y="405">$ 30.000</text>
+    </g>
+  </g>
+  <text x="202" y="472" fill="#e0e8f2" font-family="Arial, sans-serif" font-size="18" font-weight="700">Vehículo</text>
+  <rect x="202" y="486" width="796" height="52" rx="7" fill="#101722" stroke="#22c6dd" stroke-width="2"/>
+  <text x="224" y="519" fill="#e0e8f2" font-family="Arial, sans-serif" font-size="17">Selecciona un vehículo registrado compatible</text>
+  <rect x="202" y="559" width="250" height="56" rx="8" fill="#22c6dd"/>
+  <text x="244" y="595" fill="#07131c" font-family="Arial, sans-serif" font-size="18" font-weight="700">Confirmar reserva</text>
+  <rect x="466" y="559" width="150" height="56" rx="8" fill="#202a39" stroke="#52617a" stroke-width="2"/>
+  <text x="510" y="595" fill="#e0e8f2" font-family="Arial, sans-serif" font-size="18" font-weight="700">Cancelar</text>
+  <text x="202" y="641" fill="#aab8ca" font-family="Arial, sans-serif" font-size="16">El precio es una estimación; este paso no realiza un cobro en línea.</text>
+</svg>

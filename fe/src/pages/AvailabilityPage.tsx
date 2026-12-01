@@ -313,8 +313,8 @@ export function AvailabilityPage() {
 
       {selectedLot && !selectedLot.schedule_configured && (
         <p className="availability-error" role="status">
-          Este parqueadero todavía no tiene horario semanal configurado. Puedes consultar sus
-          espacios, pero aún no admite reservas.
+          Este parqueadero no admite reservas porque falta configurar su horario semanal. Pide al
+          dueño que complete los horarios de los siete días o selecciona otro parqueadero.
         </p>
       )}
 
@@ -381,7 +381,12 @@ export function AvailabilityPage() {
                   key={space.id}
                   type="button"
                   className="spot-cell spot-cell--available spot-cell--pick"
-                  title={`Reservar ${space.code}`}
+                  disabled={selectedLot?.schedule_configured !== true}
+                  title={
+                    selectedLot?.schedule_configured === true
+                      ? `Reservar ${space.code}`
+                      : "No se puede reservar: falta configurar el horario semanal"
+                  }
                   onClick={() => setSelectedSpace(space)}
                 >
                   {space.code}
@@ -444,7 +449,7 @@ export function AvailabilityPage() {
         </>
       )}
 
-      {selectedSpace && selectedLot && selectedType && spaces && (
+      {selectedSpace && selectedLot?.schedule_configured && selectedType && spaces && (
         <ReservationModal
           lot={selectedLot}
           space={selectedSpace}

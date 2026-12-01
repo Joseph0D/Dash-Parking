@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Literal
 from urllib.parse import parse_qs, urlsplit
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import EmailStr, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -52,8 +52,10 @@ class Settings(BaseSettings):
     brevo_api_key: SecretStr | None = None
     email_from_email: str | None = None
     email_from_name: str = "Dash Parking"
+    platform_owner_email: EmailStr | None = None
+    platform_owner_password: SecretStr | None = None
 
-    @field_validator("database_url")
+    @field_validator("database_url", "parking_database_url")
     @classmethod
     def normalize_postgres_url(cls, value: str) -> str:
         if value.startswith("postgres://"):

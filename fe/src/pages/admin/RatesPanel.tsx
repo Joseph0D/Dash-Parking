@@ -1,44 +1,65 @@
-/** RatesPanel.tsx — RF-007: administración de tarifas por tipo de vehículo. */
-import { useEffect, useState } from "react";
-import * as parkingApi from "../../api/parking";
-import type { Rate, VehicleType } from "../../api/types";
-import { VEHICLE_TYPE_LABEL } from "../../hooks/useVehicleLabels";
+import { useCallback, useEffect, useState } from "react";
+import * as staffApi from "../../api/staff";
+import type { StaffParkingRate } from "../../api/types";
 import { useToast } from "../../context/ToastContext";
 import { getErrorMessage } from "../../api/errors";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 
-const TYPES: VehicleType[] = ["car", "motorcycle", "bicycle"];
+type RateDraft = {
+  price_per_minute: string;
+  price_per_day: string;
+  price_per_month: string;
+};
 
-export function RatesPanel() {
+export function RatesPanel({ parkingLotId }: { parkingLotId: string }) {
   const toast = useToast();
-  const [rates, setRates] = useState<Record<string, string>>({});
-  const [saving, setSaving] = useState<VehicleType | null>(null);
+  const [rates, setRates] = useState<StaffParkingRate[]>([]);
+  const [drafts, setDrafts] = useState<Record<string, RateDraft>>({});
+  const [saving, setSaving] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  async function load() {
-    const list: Rate[] = await parkingApi.listRates();
-    const map: Record<string, string> = {};
-    list.forEach((r) => (map[r.vehicle_type] = r.price_per_hour));
-    setRates(map);
-  }
+  const load = useCallback(async () => {
+    const list = await staffApi.listParkingRates(parkingLotId);
+    setRates(list);
+    setDrafts(Object.fromEntries(list.map((rate) => [
+      rate.vehicle_category_id,
+      {
+        price_per_minute: rate.price_per_minute ?? "",
+        price_per_day: rate.price_per_day ?? "",
+        price_per_month: rate.price_per_month ?? "",
+      },
+    ])));
+  }, [parkingLotId]);
 
   useEffect(() => {
-    load();
-  }, []);
+    load().catch((cause) => setError(getErrorMessage(cause)));
+  }, [load]);
 
-  async function handleSave(vehicleType: VehicleType) {
-    const value = Number(rates[vehicleType]);
-    if (!value || value <= 0) {
-      toast.error("La tarifa debe ser un valor mayor a cero");
+  async function handleSave(rate: StaffParkingRate) {
+    const draft = drafts[rate.vehicle_category_id];
+    const minute = Number(draft.price_per_minute);
+    const day = draft.price_per_day ? Number(draft.price_per_day) : null;
+    const month = draft.price_per_month ? Number(draft.price_per_month) : null;
+    if (!Number.isFinite(minute) || minute <= 0
+      || (day !== null && (!Number.isFinite(day) || day <= 0))
+      || (month !== null && (!Number.isFinite(month) || month <= 0))) {
+      toast.error("Las tarifas deben ser valores mayores a cero; día y mes pueden quedar vacíos.");
       return;
     }
-    setSaving(vehicleType);
+
+    setSaving(rate.vehicle_category_id);
+    setError(null);
     try {
-      await parkingApi.upsertRate(vehicleType, value);
-      toast.success(`Tarifa de ${VEHICLE_TYPE_LABEL[vehicleType]} actualizada`);
+      await staffApi.updateParkingRate(parkingLotId, rate.vehicle_category_id, {
+        price_per_minute: String(minute),
+        price_per_day: day === null ? null : String(day),
+        price_per_month: month === null ? null : String(month),
+      });
+      toast.success(`Tarifa de ${rate.name} actualizada`);
       await load();
-    } catch (err) {
-      toast.error(getErrorMessage(err));
+    } catch (cause) {
+      toast.error(getErrorMessage(cause));
     } finally {
       setSaving(null);
     }
@@ -46,25 +67,52 @@ export function RatesPanel() {
 
   return (
     <Card>
-      <h3 style={{ marginBottom: "1rem" }}>Tarifas por hora</h3>
+      <h3 style={{ marginBottom: "1rem" }}>Tarifas del parqueadero seleccionado</h3>
+      {error && <p className="form-error" role="alert">{error}</p>}
       <div style={{ display: "grid", gap: "0.9rem" }}>
-        {TYPES.map((type) => (
-          <div key={type} className="inline-form" style={{ marginBottom: 0 }}>
-            <div className="form-field" style={{ flex: 1 }}>
-              <label>{VEHICLE_TYPE_LABEL[type]}</label>
-              <input
-                type="number"
-                min={1}
-                step="0.01"
-                value={rates[type] ?? ""}
-                onChange={(e) => setRates((prev) => ({ ...prev, [type]: e.target.value }))}
-              />
-            </div>
-            <Button variant="secondary" onClick={() => handleSave(type)} loading={saving === type}>
-              Guardar
-            </Button>
-          </div>
-        ))}
+        {rates.map((rate) => {
+          const draft = drafts[rate.vehicle_category_id];
+          if (!draft) return null;
+          return (
+            <fieldset key={rate.vehicle_category_id} className="owner-inventory-item">
+              <legend>{rate.name}</legend>
+              <div className="owner-fields-grid">
+                {([
+                  ["price_per_minute", "Por minuto (COP)", true],
+                  ["price_per_day", "Por día (opcional)", false],
+                  ["price_per_month", "Por mes (opcional)", false],
+                ] as const).map(([field, label, required]) => (
+                  <label key={field}>
+                    {label}
+                    <input
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      required={required}
+                      value={draft[field]}
+                      onChange={(event) => setDrafts((current) => ({
+                        ...current,
+                        [rate.vehicle_category_id]: {
+                          ...draft,
+                          [field]: event.target.value,
+                        },
+                      }))}
+                    />
+                  </label>
+                ))}
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => handleSave(rate)}
+                loading={saving === rate.vehicle_category_id}
+              >
+                Guardar {rate.name}
+              </Button>
+            </fieldset>
+          );
+        })}
+        {rates.length === 0 && <p>No hay categorías activas para configurar.</p>}
       </div>
     </Card>
   );
