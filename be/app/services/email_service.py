@@ -54,12 +54,37 @@ def send_password_reset_email(email: str, token: str) -> None:
         else:
             logger.info("Password-reset email accepted by %s", settings.email_provider)
     except (HTTPError, URLError, TimeoutError, OSError, smtplib.SMTPException) as exc:
-        error = f"HTTP {exc.code}" if isinstance(exc, HTTPError) else type(exc).__name__
+        error = type(exc).__name__
+        if isinstance(exc, HTTPError):
+            error = f"HTTP {exc.code}"
+            provider_code = _provider_error_code(exc)
+            if provider_code:
+                error = f"{error} (code={provider_code})"
         logger.error(
             "Password-reset email submission via %s failed (%s)",
             settings.email_provider,
             error,
         )
+
+
+def _provider_error_code(exc: HTTPError) -> str | None:
+    if exc.fp is None:
+        return None
+    try:
+        error_body = json.loads(exc.read())
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return None
+
+    if not isinstance(error_body, dict):
+        return None
+    code = error_body.get("code")
+    if (
+        isinstance(code, str)
+        and 0 < len(code) <= 80
+        and all(char.isascii() and (char.isalnum() or char in "_-.") for char in code)
+    ):
+        return code
+    return None
 
 
 def _password_reset_html(reset_url: str) -> str:

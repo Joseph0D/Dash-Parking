@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime, timedelta
+from io import BytesIO
+from urllib.error import HTTPError
 
 from pydantic import SecretStr
 from sqlalchemy import select
@@ -298,19 +300,23 @@ def test_brevo_sender_logs_http_failure_without_exposing_provider_response(monke
     monkeypatch.setattr(settings, "brevo_api_key", SecretStr("test-api-key"))
     monkeypatch.setattr(settings, "email_from_email", "no-reply@example.test")
 
-    class FakeResponse:
-        status = 401
-        headers = {}
+    error = HTTPError(
+        email_service.BREVO_EMAIL_API_URL,
+        403,
+        "Forbidden",
+        None,
+        fp=BytesIO(
+            b'{"code":"sender_not_authorized","message":"contains user@example.test"}'
+        ),
+    )
 
-        def __enter__(self):
-            return self
+    def fake_urlopen(*_args, **_kwargs):
+        raise error
 
-        def __exit__(self, *_args):
-            return None
-
-    monkeypatch.setattr(email_service, "urlopen", lambda *_args, **_kwargs: FakeResponse())
+    monkeypatch.setattr(email_service, "urlopen", fake_urlopen)
 
     email_service.send_password_reset_email("user@example.test", "test-token")
 
-    assert "HTTP 401" in caplog.text
+    assert "HTTP 403 (code=sender_not_authorized)" in caplog.text
+    assert "user@example.test" not in caplog.text
     assert "test-api-key" not in caplog.text
