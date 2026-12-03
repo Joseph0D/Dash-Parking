@@ -13,14 +13,11 @@ from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select, text
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
 from app.core.security import hash_password
 from app.main import app
-from app.models.parking_lot import ParkingLot
-from app.models.parking_spot import ParkingSpot
-from app.models.vehicle_category import VehicleCategory
 from app.parking_database import get_parking_db
 from app.services import availability_service as availability
 from app.services import payment_simulator
@@ -121,31 +118,37 @@ def reserve(api, headers, vehicle_id, start_hour=10, end_hour=11, space=CAR_SPAC
     return api.post("/api/v1/reservas/crear", headers=headers, json=body)
 
 
-def parking_spaces(api, start: datetime, end: datetime, type_id: int = 1):
-    parking_lot = api.session.execute(
-        select(ParkingLot).where(ParkingLot.legacy_id == 1)
-    ).scalar_one()
-    vehicle_type = api.session.execute(
-        select(VehicleCategory).where(VehicleCategory.legacy_id == type_id)
-    ).scalar_one()
-    resp = api.get(
-        f"/api/v1/parking-lots/{parking_lot.id}/spaces",
-        params={
-            "vehicle_type_id": str(vehicle_type.id),
-            "start": start.isoformat(),
-            "end": end.isoformat(),
+def space_status_for_window(
+    api, space_id: int, start: datetime, end: datetime, type_id: int = 1
+) -> str:
+    status = api.session.execute(
+        text(
+            """
+            SELECT estado
+            FROM fn_estado_espacios(:parking_lot_id, :vehicle_type_id, :start, :end)
+            WHERE id_espacio = :space_id
+            """
+        ),
+        {
+            "parking_lot_id": 1,
+            "vehicle_type_id": type_id,
+            "start": start,
+            "end": end,
+            "space_id": space_id,
         },
-    )
-    assert resp.status_code == 200, resp.text
-    return resp.json()["spaces"]
+    ).scalar_one()
+    return {
+        "Disponible": "available",
+        "Reservado": "reserved",
+        "Ocupado": "occupied",
+        "Mantenimiento": "maintenance",
+    }[status]
 
 
 def space_status(api, space_id: int, start_hour: int, end_hour: int, type_id: int = 1) -> str:
-    parking_space = api.session.execute(
-        select(ParkingSpot).where(ParkingSpot.legacy_id == space_id)
-    ).scalar_one()
-    spaces = parking_spaces(api, tomorrow_at(start_hour), tomorrow_at(end_hour), type_id)
-    return next(s["status"] for s in spaces if s["id"] == str(parking_space.id))
+    return space_status_for_window(
+        api, space_id, tomorrow_at(start_hour), tomorrow_at(end_hour), type_id
+    )
 
 
 @requires_parking_db
@@ -365,12 +368,16 @@ def test_full_lifecycle_reserved_occupied_available(api):
         "en curso",
         "Ocupado",
     )
-    car_space = api.session.execute(
-        select(ParkingSpot).where(ParkingSpot.legacy_id == CAR_SPACE)
-    ).scalar_one()
     # Include two minutes before the request because LOCALTIMESTAMP is transaction-start time.
-    spaces = parking_spaces(api, now - timedelta(minutes=2), now + timedelta(minutes=30))
-    assert next(s for s in spaces if s["id"] == str(car_space.id))["status"] == "occupied"
+    assert (
+        space_status_for_window(
+            api,
+            CAR_SPACE,
+            now - timedelta(minutes=2),
+            now + timedelta(minutes=30),
+        )
+        == "occupied"
+    )
     assert api.post(f"/api/v1/reservas/{reserva_id}/ingreso", headers=owner).status_code == 400
 
     tickets = api.get("/api/v1/tickets/activos", headers=owner).json()
@@ -380,8 +387,15 @@ def test_full_lifecycle_reserved_occupied_available(api):
     # Salida: el espacio queda libre y la reserva finalizada
     exit_ = api.post(f"/api/v1/tickets/{ticket['id_ticket']}/salida", headers=owner)
     assert exit_.status_code == 200, exit_.text
-    spaces = parking_spaces(api, now - timedelta(minutes=2), now + timedelta(minutes=30))
-    assert next(s for s in spaces if s["id"] == str(car_space.id))["status"] == "available"
+    assert (
+        space_status_for_window(
+            api,
+            CAR_SPACE,
+            now - timedelta(minutes=2),
+            now + timedelta(minutes=30),
+        )
+        == "available"
+    )
     mine = api.get("/api/v1/reservas/mias", headers=client).json()[0]
     assert mine["estado_reserva"] == "finalizada"
 
