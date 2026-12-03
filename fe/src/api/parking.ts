@@ -1,7 +1,10 @@
 import { apiRequest } from "./client";
 import type { OccupancySummary, Rate, VehicleType } from "./types";
 
-export function getOccupancy(): Promise<OccupancySummary> {
+export function getOccupancy(parkingLotId?: string): Promise<OccupancySummary> {
+  if (parkingLotId) {
+    return apiRequest<OccupancySummary>(`/api/v1/parking/occupancy/${parkingLotId}`);
+  }
   return apiRequest<OccupancySummary>("/api/v1/parking/occupancy", { auth: false });
 }
 

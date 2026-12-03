@@ -1,4 +1,5 @@
 """Schemas de sesiones de parqueo: ingreso, salida y cálculo de cobro (RF-001, RF-004, RF-005)."""
+
 from __future__ import annotations
 
 import uuid
@@ -13,6 +14,7 @@ from app.models.enums import SessionStatus, VehicleType
 class SessionEntryRequest(BaseModel):
     plate: str
     vehicle_type: VehicleType
+    parking_lot_id: uuid.UUID
 
 
 class SessionResponse(BaseModel):

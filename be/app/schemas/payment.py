@@ -1,4 +1,5 @@
 """Schemas de pagos: virtual y QR (RF-006, RF-014, RF-015)."""
+
 from __future__ import annotations
 
 import uuid
@@ -36,6 +37,7 @@ class QRPassResponse(BaseModel):
 
 class QRValidateRequest(BaseModel):
     token: str
+    parking_lot_id: uuid.UUID
 
 
 class QRValidateResponse(BaseModel):
@@ -44,3 +46,14 @@ class QRValidateResponse(BaseModel):
     vehicle_type: str
     elapsed_seconds: int
     amount: Decimal
+
+
+class VehicleQRValidateRequest(BaseModel):
+    token: str
+    parking_lot_id: uuid.UUID
+
+
+class VehicleQRValidateResponse(BaseModel):
+    vehicle_id: uuid.UUID
+    plate: str | None
+    vehicle_type: str

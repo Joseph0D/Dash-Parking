@@ -1,0 +1,9 @@
+ALTER TYPE user_role ADD VALUE IF NOT EXISTS 'PLATFORM_OWNER';
+
+ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT FALSE;
+
+UPDATE users
+SET is_active = FALSE
+WHERE lower(email) = 'admin@dashparking.dev';

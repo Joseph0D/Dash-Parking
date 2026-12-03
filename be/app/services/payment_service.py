@@ -10,6 +10,7 @@ Nota (RT-004 / restricciones.md): no existen credenciales de una pasarela real e
 académico. `_simulate_gateway_approval` reemplaza la llamada HTTP real a Wompi/PSE/Nequi —
 mover a una integración real solo implica reemplazar esa función, sin tocar el resto del flujo.
 """
+
 from __future__ import annotations
 
 import secrets
@@ -20,9 +21,12 @@ from sqlalchemy.orm import Session
 from app.models.enums import PaymentMethod, PaymentStatus, SessionStatus
 from app.models.parking_session import ParkingSession
 from app.models.payment import Payment
-from app.models.rate import Rate
 from app.services.fee_service import calculate_amount
-from app.services.parking_service import NoActiveRateError, close_session
+from app.services.parking_service import (
+    NoActiveRateError,
+    close_session,
+    rate_per_hour_for_spot,
+)
 
 
 class SessionNotActiveError(Exception):
@@ -40,10 +44,10 @@ def _simulate_gateway_approval() -> bool:
 
 
 def current_amount(db: Session, session: ParkingSession) -> Decimal:
-    rate = db.query(Rate).filter(Rate.vehicle_type == session.vehicle.vehicle_type).one_or_none()
-    if rate is None:
+    price_per_hour = rate_per_hour_for_spot(db, session.spot, session.vehicle.vehicle_type)
+    if price_per_hour is None:
         raise NoActiveRateError("No hay una tarifa configurada para este tipo de vehículo")
-    return calculate_amount(session.entry_time, rate.price_per_hour)
+    return calculate_amount(session.entry_time, price_per_hour)
 
 
 def _guard_session_payable(session: ParkingSession) -> None:

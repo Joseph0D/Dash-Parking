@@ -5,16 +5,19 @@ Para qué: Centraliza la lógica de agregación/filtrado para no duplicarla en e
 Impacto: Es la fuente de la cifra de "ganancia total" que ve el propietario — un filtro mal
          aplicado distorsiona directamente la métrica financiera reportada (RN-029, RN-030).
 """
+
 from __future__ import annotations
 
-from datetime import date, datetime, time, timezone
+import uuid
+from datetime import UTC, date, datetime, time
 from decimal import Decimal
 
-from sqlalchemy import Date, cast, func, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.enums import PaymentStatus, VehicleType
 from app.models.parking_session import ParkingSession
+from app.models.parking_spot import ParkingSpot
 from app.models.payment import Payment
 from app.models.vehicle import Vehicle
 from app.schemas.report import DailyBreakdown, DashboardResponse, VehicleTypeBreakdown
@@ -25,20 +28,35 @@ def build_dashboard(
     vehicle_type: VehicleType | None = None,
     start_date: date | None = None,
     end_date: date | None = None,
+    parking_lot_ids: set[uuid.UUID] | None = None,
 ) -> DashboardResponse:
+    if parking_lot_ids is not None and not parking_lot_ids:
+        return DashboardResponse(
+            total_revenue=Decimal("0"),
+            total_sessions=0,
+            average_session_amount=Decimal("0"),
+            by_vehicle_type=[],
+            by_day=[],
+        )
+
     query = (
         select(Payment, Vehicle.vehicle_type)
         .join(ParkingSession, ParkingSession.id == Payment.session_id)
         .join(Vehicle, Vehicle.id == ParkingSession.vehicle_id)
+        .join(ParkingSpot, ParkingSpot.id == ParkingSession.spot_id)
         .where(Payment.status == PaymentStatus.PAID)
     )
 
+    if parking_lot_ids is not None:
+        query = query.where(ParkingSpot.parking_lot_id.in_(parking_lot_ids))
     if vehicle_type is not None:
         query = query.where(Vehicle.vehicle_type == vehicle_type)
     if start_date is not None:
-        query = query.where(Payment.created_at >= datetime.combine(start_date, time.min, tzinfo=timezone.utc))
+        query = query.where(
+            Payment.created_at >= datetime.combine(start_date, time.min, tzinfo=UTC)
+        )
     if end_date is not None:
-        query = query.where(Payment.created_at <= datetime.combine(end_date, time.max, tzinfo=timezone.utc))
+        query = query.where(Payment.created_at <= datetime.combine(end_date, time.max, tzinfo=UTC))
 
     rows = db.execute(query).all()
 
@@ -60,17 +78,28 @@ def build_dashboard(
     ]
 
     daily_query = (
-        select(cast(Payment.created_at, Date).label("day"), func.sum(Payment.amount), func.count(Payment.id))
+        select(
+            func.date(Payment.created_at).label("day"),
+            func.sum(Payment.amount),
+            func.count(Payment.id),
+        )
         .join(ParkingSession, ParkingSession.id == Payment.session_id)
         .join(Vehicle, Vehicle.id == ParkingSession.vehicle_id)
+        .join(ParkingSpot, ParkingSpot.id == ParkingSession.spot_id)
         .where(Payment.status == PaymentStatus.PAID)
     )
+    if parking_lot_ids is not None:
+        daily_query = daily_query.where(ParkingSpot.parking_lot_id.in_(parking_lot_ids))
     if vehicle_type is not None:
         daily_query = daily_query.where(Vehicle.vehicle_type == vehicle_type)
     if start_date is not None:
-        daily_query = daily_query.where(Payment.created_at >= datetime.combine(start_date, time.min, tzinfo=timezone.utc))
+        daily_query = daily_query.where(
+            Payment.created_at >= datetime.combine(start_date, time.min, tzinfo=UTC)
+        )
     if end_date is not None:
-        daily_query = daily_query.where(Payment.created_at <= datetime.combine(end_date, time.max, tzinfo=timezone.utc))
+        daily_query = daily_query.where(
+            Payment.created_at <= datetime.combine(end_date, time.max, tzinfo=UTC)
+        )
     daily_query = daily_query.group_by("day").order_by("day")
 
     by_day = [

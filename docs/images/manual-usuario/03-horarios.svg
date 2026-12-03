@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
+  <title id="title">Configuración del horario del parqueadero</title>
+  <desc id="desc">Panel de dueño con una fila de horario por cada día de la semana.</desc>
+  <rect width="1200" height="760" fill="#0b111b"/>
+  <rect width="260" height="760" fill="#171f2d"/>
+  <text x="28" y="54" fill="#f3f6fb" font-family="Arial, sans-serif" font-size="27" font-weight="700">Dash</text>
+  <text x="89" y="54" fill="#22c6dd" font-family="Arial, sans-serif" font-size="27" font-weight="700">Parking</text>
+  <text x="30" y="126" fill="#8fa1b8" font-family="Arial, sans-serif" font-size="15" font-weight="700">DUEÑO</text>
+  <rect x="18" y="150" width="224" height="48" rx="7" fill="#223044"/>
+  <text x="36" y="181" fill="#e0e8f2" font-family="Arial, sans-serif" font-size="17">Mis parqueaderos</text>
+  <text x="36" y="235" fill="#d5deeb" font-family="Arial, sans-serif" font-size="17">Crear parqueadero</text>
+  <text x="36" y="289" fill="#d5deeb" font-family="Arial, sans-serif" font-size="17">Administradores</text>
+  <text x="310" y="87" fill="#f3f6fb" font-family="Arial, sans-serif" font-size="32" font-weight="700">Horario de atención</text>
+  <text x="310" y="121" fill="#aab8ca" font-family="Arial, sans-serif" font-size="17">Define las horas reales en las que recibirás reservas.</text>
+  <rect x="300" y="150" width="850" height="500" rx="12" fill="#171f2d" stroke="#2b384b" stroke-width="2"/>
+  <g font-family="Arial, sans-serif" font-size="16">
+    <g fill="#e0e8f2" font-weight="700">
+      <text x="330" y="202">Día</text><text x="490" y="202">Apertura</text><text x="640" y="202">Cierre</text><text x="800" y="202">Opciones</text>
+    </g>
+    <g stroke="#2b384b" stroke-width="1">
+      <path d="M325 216H1125M325 272H1125M325 328H1125M325 384H1125M325 440H1125M325 496H1125M325 552H1125M325 608H1125"/>
+    </g>
+    <g fill="#d5deeb">
+      <text x="330" y="251">Lunes</text><text x="330" y="307">Martes</text><text x="330" y="363">Miércoles</text>
+      <text x="330" y="419">Jueves</text><text x="330" y="475">Viernes</text><text x="330" y="531">Sábado</text><text x="330" y="587">Domingo</text>
+    </g>
+    <g fill="#101722" stroke="#40506a" stroke-width="2">
+      <rect x="475" y="228" width="112" height="36" rx="5"/><rect x="625" y="228" width="112" height="36" rx="5"/>
+      <rect x="475" y="284" width="112" height="36" rx="5"/><rect x="625" y="284" width="112" height="36" rx="5"/>
+      <rect x="475" y="340" width="112" height="36" rx="5"/><rect x="625" y="340" width="112" height="36" rx="5"/>
+      <rect x="475" y="396" width="112" height="36" rx="5"/><rect x="625" y="396" width="112" height="36" rx="5"/>
+      <rect x="475" y="452" width="112" height="36" rx="5"/><rect x="625" y="452" width="112" height="36" rx="5"/>
+      <rect x="475" y="508" width="112" height="36" rx="5"/><rect x="625" y="508" width="112" height="36" rx="5"/>
+      <rect x="475" y="564" width="112" height="36" rx="5"/><rect x="625" y="564" width="112" height="36" rx="5"/>
+    </g>
+    <g fill="#e0e8f2">
+      <text x="505" y="252">08:00</text><text x="655" y="252">20:00</text>
+      <text x="505" y="308">08:00</text><text x="655" y="308">20:00</text>
+      <text x="505" y="364">08:00</text><text x="655" y="364">20:00</text>
+      <text x="505" y="420">08:00</text><text x="655" y="420">20:00</text>
+      <text x="505" y="476">08:00</text><text x="655" y="476">20:00</text>
+      <text x="800" y="531">Cerrado / 24 horas</text><text x="800" y="587">Cerrado / 24 horas</text>
+    </g>
+    <g fill="#22c6dd">
+      <text x="800" y="252">□ Cerrado   □ 24 horas</text><text x="800" y="308">□ Cerrado   □ 24 horas</text>
+      <text x="800" y="364">□ Cerrado   □ 24 horas</text><text x="800" y="420">□ Cerrado   □ 24 horas</text>
+      <text x="800" y="476">□ Cerrado   □ 24 horas</text>
+    </g>
+  </g>
+  <rect x="310" y="675" width="220" height="54" rx="8" fill="#22c6dd"/>
+  <text x="352" y="709" fill="#07131c" font-family="Arial, sans-serif" font-size="18" font-weight="700">Guardar horario</text>
+</svg>

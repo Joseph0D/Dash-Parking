@@ -7,17 +7,27 @@ import { VEHICLE_TYPE_ICON } from "../../hooks/useVehicleLabels";
 import { formatCurrency } from "../../utils/formatCurrency";
 import { Card } from "../../components/ui/Card";
 
-export function OccupancyOverview() {
+export function OccupancyOverview({ parkingLotId }: { parkingLotId: string }) {
   const [occupancy, setOccupancy] = useState<OccupancySummary | null>(null);
   const [activeSessions, setActiveSessions] = useState<SessionDetail[]>([]);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    Promise.all([parkingApi.getOccupancy(), sessionsApi.listActiveSessions()]).then(([o, s]) => {
+    let active = true;
+    Promise.all([
+      parkingApi.getOccupancy(parkingLotId),
+      sessionsApi.listActiveSessions(parkingLotId),
+    ]).then(([o, s]) => {
+      if (!active) return;
       setOccupancy(o);
       setActiveSessions(s);
+    }).catch((cause) => {
+      if (active) setError(cause instanceof Error ? cause.message : "No se pudo cargar la ocupación.");
     });
-  }, []);
+    return () => { active = false; };
+  }, [parkingLotId]);
 
+  if (error) return <p className="form-error" role="alert">{error}</p>;
   if (!occupancy) return <div className="page-loading">Cargando...</div>;
 
   return (

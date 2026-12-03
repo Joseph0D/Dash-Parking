@@ -11,14 +11,19 @@ import type { UserRole } from "../../api/types";
 export function ProtectedRoute({
   children,
   allowedRoles,
+  allowPasswordChange = false,
 }: {
   children: React.ReactNode;
   allowedRoles?: UserRole[];
+  allowPasswordChange?: boolean;
 }) {
   const { user, loading } = useAuth();
 
   if (loading) return <div className="page-loading">Cargando...</div>;
   if (!user) return <Navigate to="/login" replace />;
+  if (user.must_change_password && !allowPasswordChange) {
+    return <Navigate to="/cambiar-contrasena" replace />;
+  }
   if (allowedRoles && !allowedRoles.includes(user.role)) {
     return <Navigate to="/" replace />;
   }

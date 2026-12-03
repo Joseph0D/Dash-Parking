@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700" role="img" aria-labelledby="title desc">
+  <title id="title">Pantalla de ingreso de Dash Parking</title>
+  <desc id="desc">Formulario de ingreso con el enlace para crear una cuenta de cliente.</desc>
+  <rect width="1200" height="700" fill="#0b111b"/>
+  <rect width="1200" height="76" fill="#171f2d"/>
+  <text x="38" y="49" fill="#f3f6fb" font-family="Arial, sans-serif" font-size="30" font-weight="700">Dash</text>
+  <text x="107" y="49" fill="#22c6dd" font-family="Arial, sans-serif" font-size="30" font-weight="700">Parking</text>
+  <text x="870" y="46" fill="#d5deeb" font-family="Arial, sans-serif" font-size="18">Reservar</text>
+  <text x="975" y="46" fill="#d5deeb" font-family="Arial, sans-serif" font-size="18">Soporte</text>
+  <rect x="1060" y="16" width="112" height="44" rx="8" fill="#22c6dd"/>
+  <text x="1083" y="44" fill="#07131c" font-family="Arial, sans-serif" font-size="18" font-weight="700">Ingresar</text>
+  <rect x="360" y="112" width="480" height="520" rx="16" fill="#171f2d" stroke="#2b384b" stroke-width="2"/>
+  <text x="398" y="166" fill="#f3f6fb" font-family="Arial, sans-serif" font-size="32" font-weight="700">Ingresar</text>
+  <text x="398" y="199" fill="#aab8ca" font-family="Arial, sans-serif" font-size="18">Accede a tu cuenta de Dash Parking</text>
+  <text x="398" y="251" fill="#e0e8f2" font-family="Arial, sans-serif" font-size="16" font-weight="700">Correo electrónico</text>
+  <rect x="398" y="264" width="404" height="52" rx="7" fill="#101722" stroke="#40506a" stroke-width="2"/>
+  <text x="398" y="358" fill="#e0e8f2" font-family="Arial, sans-serif" font-size="16" font-weight="700">Contraseña</text>
+  <rect x="398" y="371" width="404" height="52" rx="7" fill="#101722" stroke="#40506a" stroke-width="2"/>
+  <rect x="398" y="454" width="404" height="58" rx="8" fill="#22c6dd"/>
+  <text x="558" y="490" fill="#07131c" font-family="Arial, sans-serif" font-size="20" font-weight="700">Ingresar</text>
+  <text x="445" y="551" fill="#aab8ca" font-family="Arial, sans-serif" font-size="17">¿No tienes cuenta?</text>
+  <text x="594" y="551" fill="#22c6dd" font-family="Arial, sans-serif" font-size="17" font-weight="700">Crear una cuenta</text>
+  <text x="521" y="592" fill="#22c6dd" font-family="Arial, sans-serif" font-size="17" font-weight="700">¿Olvidaste tu contraseña?</text>
+</svg>

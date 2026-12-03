@@ -71,7 +71,7 @@ Impacto: Si falla, un vehículo podría ocupar un espacio ya asignado o cobrarse
 | Stack | Indentación | Line length | Formatter |
 |---|:---:|:---:|---|
 | Python (backend) | 4 espacios | 100 | `ruff format` |
-| TypeScript/React (frontend) | 2 espacios | 100 | `prettier` |
+| TypeScript/React (frontend) | 2 espacios | 100 | Estilo existente + ESLint |
 
 ---
 
@@ -103,15 +103,15 @@ dash-parking/
 
 - [x] Linter configurado: `ruff` (backend), `eslint` (frontend)
 - [x] Formatter configurado: `ruff format` (backend), `prettier` (frontend)
-- [ ] Corre en pre-commit — Pendiente, opcional para el equipo
-- [x] Corre en CI (obligatorio) — ver `.github/workflows/ci.yml`
+- [ ] Corre en pre-commit — No configurado; no debe asumirse que existe un hook local
+- [x] Corre en CI en pushes y Pull Requests — ver `.github/workflows/ci.yml`
 
 ---
 
 ## 8. Checklist de Adopción (Semana 1)
 
 - [x] Este documento está completado y commiteado como `CODING_STANDARDS.md` en la raíz del proyecto real
-- [ ] Linter y formatter instalados y corriendo localmente — **acción del equipo**: cada
-  integrante ejecuta `pip install -r be/requirements-dev.txt` y `npm install` en `fe/`
+- [x] Comandos locales documentados en el README: `ruff check`, `ruff format --check`,
+  `npm run lint`, `npm test` y `npm run build`
 - [ ] El equipo verificó que el linter falla ante una violación intencional (prueba real) —
-  **acción del equipo**: ver `GUIA-CONFIGURACION-GITHUB.md`, paso 7
+  **acción pendiente del equipo**: validar hooks y reglas de protección en la configuración de GitHub

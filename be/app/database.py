@@ -5,6 +5,7 @@ Para qué: Punto único de conexión a la base de datos, usado por todos los rou
 Impacto: Si la conexión falla aquí, ninguna funcionalidad que dependa de datos persistentes
          (todo excepto /health) puede operar.
 """
+
 from __future__ import annotations
 
 from collections.abc import Generator
