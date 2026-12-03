@@ -9,7 +9,9 @@
 ## Descripción
 Procesa el pago de una sesión activa mediante un método "virtual" (equivalente a Nequi/PSE/tarjeta).
 Al no contar con credenciales de una pasarela real en este entorno académico, el flujo se simula
-end-to-end con el mismo contrato de API que tendría una integración real (ver `restricciones.md`).
+end-to-end en desarrollo y pruebas con el mismo contrato de API que tendría una integración real
+(ver `restricciones.md`). En producción la API rechaza los pagos simulados hasta integrar una
+pasarela real; no registra una aprobación ficticia.
 
 ## Entradas
 | Campo | Tipo | Obligatorio | Validaciones |

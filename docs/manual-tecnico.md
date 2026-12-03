@@ -286,7 +286,9 @@ npm run build
 
 ## 14. Límites operativos conocidos
 
-- Los pagos virtuales y QR están simulados; no hay una pasarela bancaria real integrada.
+- Los pagos virtuales y QR están simulados; no hay una pasarela bancaria real integrada. Los
+  endpoints de pago virtual responden `503` en producción para impedir registrar aprobaciones
+  ficticias; integrar una pasarela real es un requisito previo para habilitarlos.
 - Render Free puede suspender el proceso tras inactividad y la primera petición puede tardar.
 - `/health` verifica el proceso HTTP; `/ready` consulta PostgreSQL. Ninguno confirma la entrega
   final del correo ni la disponibilidad de la pasarela de pago.

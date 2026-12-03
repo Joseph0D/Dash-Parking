@@ -12,13 +12,18 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
+from app.config import settings
+from app.core.parking_auth import Account
 from app.core.security import hash_password
 from app.main import app
 from app.parking_database import get_parking_db
+from app.routers import reservas as reservas_router
+from app.schemas.reservas import CrearReservaRequest
 from app.services import availability_service as availability
 from app.services import payment_simulator
 from app.services.payment_simulator import PaymentMethod, simulate_charge
@@ -57,6 +62,28 @@ def test_simulator_rejects_invalid_or_over_limit_amounts():
     assert not simulate_charge(PaymentMethod.PSE, Decimal(0)).approved
     over = payment_simulator.MAX_SIMULATED_AMOUNT + 1
     assert not simulate_charge(PaymentMethod.DAVIPLATA, over).approved
+
+
+def test_reservation_route_rejects_simulated_payment_in_production(monkeypatch):
+    monkeypatch.setattr(settings, "app_env", "production")
+    monkeypatch.setattr(
+        reservas_router.service,
+        "create_reservation",
+        lambda *_args: pytest.fail("No debe iniciar la reserva en producción"),
+    )
+    request = CrearReservaRequest(
+        id_estacionamiento=1,
+        id_vehiculo=1,
+        fecha_inicio=datetime(2030, 1, 1, 10),
+        fecha_fin=datetime(2030, 1, 1, 11),
+        metodo_pago=PaymentMethod.NEQUI,
+    )
+    account = Account(1, "Prueba", "Cliente", "cliente@example.com", "cliente")
+
+    with pytest.raises(HTTPException) as exc_info:
+        reservas_router.crear_reserva(request, account, None)
+
+    assert exc_info.value.status_code == 503
 
 
 # ---------------------------------------------------------------- integración (PostgreSQL real)

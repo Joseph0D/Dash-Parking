@@ -11,6 +11,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.core.deps import get_current_user, require_parking_lot_access, require_staff
 from app.database import get_db
 from app.models.enums import PaymentStatus, UserRole
@@ -76,6 +77,11 @@ def pay_virtual_endpoint(
     db: Session = Depends(get_db),
 ) -> PaymentResponse:
     """Pago virtual simulado (RF-014)."""
+    if settings.app_env.casefold() == "production":
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Los pagos simulados no están disponibles en producción",
+        )
     session = _get_owned_session(db, payload.session_id, current_user)
     try:
         payment = pay_virtual(db, session)

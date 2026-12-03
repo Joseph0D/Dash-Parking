@@ -6,7 +6,9 @@ RF-004, RF-005, RF-006, RF-014).
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from app.models.enums import UserRole, VehicleType
+from app.config import settings
+from app.models.enums import SessionStatus, UserRole, VehicleType
+from app.models.parking_session import ParkingSession
 from app.models.reservation import Reservation
 
 from .helpers import auth_headers, create_user, seed_scoped_parking_lot
@@ -54,6 +56,38 @@ def test_full_entry_to_cash_payment_flow(client, db_session):
 
     occupancy = client.get(f"/api/v1/parking/occupancy/{lot.id}", headers=staff_headers).json()
     assert occupancy["available_spots"] == 1  # el espacio se liberó tras el pago
+
+
+def test_virtual_payment_is_unavailable_in_production(client, db_session, monkeypatch):
+    create_user(db_session, "client@example.com", role=UserRole.CLIENT)
+    staff = create_user(db_session, "staff@example.com", role=UserRole.OPERATOR)
+    lot, _ = seed_scoped_parking_lot(db_session, [staff])
+    client_headers = auth_headers(client, "client@example.com")
+    staff_headers = auth_headers(client, "staff@example.com")
+    assert _register_vehicle(client, client_headers).status_code == 201
+
+    entry_resp = client.post(
+        "/api/v1/sessions/entry",
+        json={
+            "plate": "ABC123",
+            "vehicle_type": "car",
+            "parking_lot_id": str(lot.id),
+        },
+        headers=staff_headers,
+    )
+    assert entry_resp.status_code == 201
+    session_id = uuid.UUID(entry_resp.json()["id"])
+    monkeypatch.setattr(settings, "app_env", "production")
+
+    response = client.post(
+        "/api/v1/payments/virtual",
+        json={"session_id": str(session_id)},
+        headers=client_headers,
+    )
+
+    assert response.status_code == 503
+    assert db_session.get(ParkingSession, session_id).status == SessionStatus.ACTIVE
+    assert db_session.get(ParkingSession, session_id).payments == []
 
 
 def test_entry_without_available_spot_returns_422(client, db_session):

@@ -10,9 +10,10 @@ Impacto: Cada endpoint valida el rol: un cliente solo ve y cancela SUS reservas,
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.core.parking_auth import (
     ROLE_OWNER,
     Account,
@@ -43,6 +44,11 @@ def crear_reserva(
     account: Account = Depends(get_current_account),
     db: Session = Depends(get_parking_db),
 ) -> ReservaCreadaResponse:
+    if settings.app_env.casefold() == "production":
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Los pagos simulados no están disponibles en producción",
+        )
     return service.create_reservation(db, account, data)
 
 
