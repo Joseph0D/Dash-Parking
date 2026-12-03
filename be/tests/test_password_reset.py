@@ -305,9 +305,7 @@ def test_brevo_sender_logs_http_failure_without_exposing_provider_response(monke
         403,
         "Forbidden",
         None,
-        fp=BytesIO(
-            b'{"code":"sender_not_authorized","message":"contains user@example.test"}'
-        ),
+        fp=BytesIO(b'{"code":"sender_not_authorized","message":"contains user@example.test"}'),
     )
 
     def fake_urlopen(*_args, **_kwargs):
