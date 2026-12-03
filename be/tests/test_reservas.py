@@ -13,11 +13,14 @@ from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import Session
 
 from app.core.security import hash_password
 from app.main import app
+from app.models.parking_lot import ParkingLot
+from app.models.parking_spot import ParkingSpot
+from app.models.vehicle_category import VehicleCategory
 from app.parking_database import get_parking_db
 from app.services import availability_service as availability
 from app.services import payment_simulator
@@ -119,15 +122,25 @@ def reserve(api, headers, vehicle_id, start_hour=10, end_hour=11, space=CAR_SPAC
 
 
 def space_status(api, space_id: int, start_hour: int, end_hour: int, type_id: int = 1) -> str:
+    parking_lot = api.session.execute(
+        select(ParkingLot).where(ParkingLot.legacy_id == 1)
+    ).scalar_one()
+    vehicle_type = api.session.execute(
+        select(VehicleCategory).where(VehicleCategory.legacy_id == type_id)
+    ).scalar_one()
+    parking_space = api.session.execute(
+        select(ParkingSpot).where(ParkingSpot.legacy_id == space_id)
+    ).scalar_one()
     resp = api.get(
-        "/api/v1/parking-lots/1/spaces",
+        f"/api/v1/parking-lots/{parking_lot.id}/spaces",
         params={
-            "vehicle_type_id": type_id,
+            "vehicle_type_id": str(vehicle_type.id),
             "start": tomorrow_at(start_hour).isoformat(),
             "end": tomorrow_at(end_hour).isoformat(),
         },
     )
-    return next(s["status"] for s in resp.json()["spaces"] if s["id"] == space_id)
+    assert resp.status_code == 200, resp.text
+    return next(s["status"] for s in resp.json()["spaces"] if s["id"] == str(parking_space.id))
 
 
 @requires_parking_db
