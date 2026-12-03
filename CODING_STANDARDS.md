@@ -104,7 +104,7 @@ dash-parking/
 - [x] Linter configurado: `ruff` (backend), `eslint` (frontend)
 - [x] Formatter configurado: `ruff format` (backend), `prettier` (frontend)
 - [ ] Corre en pre-commit — No configurado; no debe asumirse que existe un hook local
-- [x] Corre en CI en Pull Requests y al actualizar `develop`/`main` — ver `.github/workflows/ci.yml`
+- [x] Corre en CI en pushes y Pull Requests — ver `.github/workflows/ci.yml`
 
 ---
 
