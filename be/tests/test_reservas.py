@@ -8,7 +8,7 @@ Cada prueba corre dentro de una transacción que se revierte: no deja datos.
 from __future__ import annotations
 
 import os
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -121,26 +121,31 @@ def reserve(api, headers, vehicle_id, start_hour=10, end_hour=11, space=CAR_SPAC
     return api.post("/api/v1/reservas/crear", headers=headers, json=body)
 
 
-def space_status(api, space_id: int, start_hour: int, end_hour: int, type_id: int = 1) -> str:
+def parking_spaces(api, start: datetime, end: datetime, type_id: int = 1):
     parking_lot = api.session.execute(
         select(ParkingLot).where(ParkingLot.legacy_id == 1)
     ).scalar_one()
     vehicle_type = api.session.execute(
         select(VehicleCategory).where(VehicleCategory.legacy_id == type_id)
     ).scalar_one()
-    parking_space = api.session.execute(
-        select(ParkingSpot).where(ParkingSpot.legacy_id == space_id)
-    ).scalar_one()
     resp = api.get(
         f"/api/v1/parking-lots/{parking_lot.id}/spaces",
         params={
             "vehicle_type_id": str(vehicle_type.id),
-            "start": tomorrow_at(start_hour).isoformat(),
-            "end": tomorrow_at(end_hour).isoformat(),
+            "start": start.isoformat(),
+            "end": end.isoformat(),
         },
     )
     assert resp.status_code == 200, resp.text
-    return next(s["status"] for s in resp.json()["spaces"] if s["id"] == str(parking_space.id))
+    return resp.json()["spaces"]
+
+
+def space_status(api, space_id: int, start_hour: int, end_hour: int, type_id: int = 1) -> str:
+    parking_space = api.session.execute(
+        select(ParkingSpot).where(ParkingSpot.legacy_id == space_id)
+    ).scalar_one()
+    spaces = parking_spaces(api, tomorrow_at(start_hour), tomorrow_at(end_hour), type_id)
+    return next(s["status"] for s in spaces if s["id"] == str(parking_space.id))
 
 
 @requires_parking_db
@@ -360,16 +365,12 @@ def test_full_lifecycle_reserved_occupied_available(api):
         "en curso",
         "Ocupado",
     )
-    now_window = {
-        "vehicle_type_id": 1,
-        # Se consulta desde 2 minutos antes porque, dentro de la transacción de prueba,
-        # LOCALTIMESTAMP es la hora en que empezó la transacción (en producción, cada
-        # petición tiene la suya).
-        "start": (now - timedelta(minutes=2)).isoformat(),
-        "end": (now + timedelta(minutes=30)).isoformat(),
-    }
-    spaces = api.get("/api/v1/parking-lots/1/spaces", params=now_window).json()["spaces"]
-    assert next(s for s in spaces if s["id"] == CAR_SPACE)["status"] == "occupied"
+    car_space = api.session.execute(
+        select(ParkingSpot).where(ParkingSpot.legacy_id == CAR_SPACE)
+    ).scalar_one()
+    # Include two minutes before the request because LOCALTIMESTAMP is transaction-start time.
+    spaces = parking_spaces(api, now - timedelta(minutes=2), now + timedelta(minutes=30))
+    assert next(s for s in spaces if s["id"] == str(car_space.id))["status"] == "occupied"
     assert api.post(f"/api/v1/reservas/{reserva_id}/ingreso", headers=owner).status_code == 400
 
     tickets = api.get("/api/v1/tickets/activos", headers=owner).json()
@@ -379,8 +380,8 @@ def test_full_lifecycle_reserved_occupied_available(api):
     # Salida: el espacio queda libre y la reserva finalizada
     exit_ = api.post(f"/api/v1/tickets/{ticket['id_ticket']}/salida", headers=owner)
     assert exit_.status_code == 200, exit_.text
-    spaces = api.get("/api/v1/parking-lots/1/spaces", params=now_window).json()["spaces"]
-    assert next(s for s in spaces if s["id"] == CAR_SPACE)["status"] == "available"
+    spaces = parking_spaces(api, now - timedelta(minutes=2), now + timedelta(minutes=30))
+    assert next(s for s in spaces if s["id"] == str(car_space.id))["status"] == "available"
     mine = api.get("/api/v1/reservas/mias", headers=client).json()[0]
     assert mine["estado_reserva"] == "finalizada"
 
