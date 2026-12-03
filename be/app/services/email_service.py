@@ -34,16 +34,25 @@ def send_password_reset_email(email: str, token: str) -> None:
     text_content = (
         "Recibimos una solicitud para cambiar la contraseña de tu cuenta de Dash Parking.\n\n"
         f"Usa este enlace dentro de los próximos 30 minutos:\n{reset_url}\n\n"
-        "El enlace solo se puede usar una vez. Si no solicitaste el cambio, ignora este correo."
+        "El enlace solo se puede usar una vez. No lo compartas con nadie.\n"
+        "Si no solicitaste el cambio, ignora este correo."
     )
     html_content = _password_reset_html(reset_url)
 
     try:
+        message_id = None
         if settings.email_provider == "brevo":
-            _send_with_brevo(email, text_content, html_content)
+            message_id = _send_with_brevo(email, text_content, html_content)
         else:
             _send_with_smtp(email, text_content, html_content)
-        logger.info("Password-reset email accepted by %s", settings.email_provider)
+        if message_id:
+            logger.info(
+                "Password-reset email accepted by %s (message_id=%s)",
+                settings.email_provider,
+                message_id,
+            )
+        else:
+            logger.info("Password-reset email accepted by %s", settings.email_provider)
     except (HTTPError, URLError, TimeoutError, OSError, smtplib.SMTPException) as exc:
         error = f"HTTP {exc.code}" if isinstance(exc, HTTPError) else type(exc).__name__
         logger.error(
@@ -58,12 +67,18 @@ def _password_reset_html(reset_url: str) -> str:
     return f"""\
 <!doctype html>
 <html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Restablece tu contraseña de Dash Parking</title>
+  </head>
   <body style="margin:0;background:#f1f5f9;color:#172033;font-family:Arial,sans-serif;">
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0"
       style="padding:32px 12px;background:#f1f5f9;">
       <tr><td align="center">
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0"
           style="max-width:560px;background:#ffffff;border:1px solid #dbe3ee;border-radius:12px;">
+          <tr><td style="height:5px;background:#0f8795;border-radius:12px 12px 0 0;"></td></tr>
           <tr><td style="padding:28px 32px 12px;">
             <p style="margin:0 0 8px;color:#0f8795;font-size:13px;font-weight:bold;">
               DASH PARKING
@@ -87,6 +102,10 @@ def _password_reset_html(reset_url: str) -> str:
             <p style="font-size:13px;color:#475569;">
               Si no solicitaste este cambio, ignora este mensaje. Tu contraseña no cambiará.
             </p>
+          </td></tr>
+          <tr><td style="padding:16px 32px;border-top:1px solid #e2e8f0;
+            color:#64748b;font-size:12px;line-height:1.5;">
+            Dash Parking · Todos los derechos reservados.
           </td></tr>
         </table>
       </td></tr>
@@ -127,7 +146,7 @@ def _send_with_smtp(email: str, text_content: str, html_content: str) -> None:
         _authenticate_and_send(server, message)
 
 
-def _send_with_brevo(email: str, text_content: str, html_content: str) -> None:
+def _send_with_brevo(email: str, text_content: str, html_content: str) -> str | None:
     if settings.brevo_api_key is None or not settings.email_from_email:
         raise RuntimeError("Brevo API key and sender email are required")
 
@@ -161,6 +180,12 @@ def _send_with_brevo(email: str, text_content: str, html_content: str) -> None:
                 response.headers,
                 None,
             )
+        try:
+            response_body = json.loads(response.read())
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            return None
+        message_id = response_body.get("messageId") if isinstance(response_body, dict) else None
+        return message_id if isinstance(message_id, str) and message_id.strip() else None
 
 
 def _authenticate_and_send(server: smtplib.SMTP, message: EmailMessage) -> None:

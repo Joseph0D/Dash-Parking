@@ -108,6 +108,14 @@ $rng.GetBytes($bytes)
 - Brevo acepta el mensaje por `POST https://api.brevo.com/v3/smtp/email`; una respuesta aceptada
   no garantiza entrega. Verifica eventos de entrega/rebote, el remitente autenticado (SPF/DKIM) y
   spam/promociones desde el panel de Brevo. Nunca compartas la API key para depurar.
+- Para diagnosticar una recuperación, confirma que el correo pertenece a una cuenta activa y que
+  no se excedieron los límites de 3 solicitudes por correo o 10 por IP en una hora. Render registra
+  si la solicitud se omitió por cuenta inexistente o límite, si se encoló y el identificador de
+  mensaje devuelto por Brevo cuando lo hay; búscalo en el registro transaccional de Brevo para
+  distinguir aceptación, entrega, rebote o bloqueo. No compartas enlaces ni tokens.
+- `render.yaml` tiene `autoDeployTrigger: "off"`: después de integrar cambios en la rama desplegada,
+  inicia el despliegue manual desde Render y comprueba que termine correctamente. Revisa variables
+  y eventos de Brevo en la cuenta de producción; no se pueden validar desde el repositorio.
 - La primera petición tras inactividad puede tardar por la suspensión del plan gratuito; vuelve a
   intentar y comprueba los logs del servicio si persiste.
 - Confirma en los logs que el runner completó las migraciones `000`, `004`–`008`. Si una migración falla,

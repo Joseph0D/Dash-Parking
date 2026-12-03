@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import logging
 import secrets
 from datetime import UTC, datetime, timedelta
 
@@ -16,6 +17,8 @@ from app.core.security import hash_password
 from app.models.password_reset import PasswordResetAttempt, PasswordResetToken
 from app.models.user import User
 from app.services.email_service import send_password_reset_email
+
+logger = logging.getLogger(__name__)
 
 TOKEN_TTL = timedelta(minutes=30)
 RATE_WINDOW = timedelta(hours=1)
@@ -87,6 +90,7 @@ def request_password_reset(
     ).scalar_one()
     if email_count >= ATTEMPTS_PER_EMAIL or ip_count >= ATTEMPTS_PER_IP:
         db.commit()
+        logger.info("Password-reset request skipped: rate limit reached")
         return
 
     db.add(
@@ -101,6 +105,7 @@ def request_password_reset(
     ).scalar_one_or_none()
     if user is None:
         db.commit()
+        logger.info("Password-reset request skipped: account not found")
         return
 
     db.execute(
@@ -122,6 +127,7 @@ def request_password_reset(
     )
     db.commit()
     background_tasks.add_task(send_password_reset_email, user.email, raw_token)
+    logger.info("Password-reset email queued")
 
 
 def reset_password(db: Session, token: str, new_password: str) -> None:

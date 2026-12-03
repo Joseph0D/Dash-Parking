@@ -38,7 +38,10 @@ export function ForgotPasswordPage() {
         {message && (
           <div className="form-success" role="status">
             {message}
-            <p>Revisa también las carpetas de spam o promociones. El correo puede tardar unos minutos.</p>
+            <p>
+              Revisa spam o promociones y espera unos minutos antes de volver a solicitarlo.
+              Si pides otro enlace, el anterior dejará de funcionar.
+            </p>
           </div>
         )}
         <form onSubmit={submit}>

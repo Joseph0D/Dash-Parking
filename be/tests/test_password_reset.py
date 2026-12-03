@@ -240,7 +240,8 @@ def test_smtp_sender_uses_tls_and_builds_frontend_reset_link(monkeypatch):
     assert reset_link in sent[0].get_body(preferencelist=("html",)).get_content()
 
 
-def test_brevo_sender_uses_https_api_and_builds_frontend_reset_link(monkeypatch):
+def test_brevo_sender_uses_https_api_and_builds_frontend_reset_link(monkeypatch, caplog):
+    caplog.set_level("INFO", logger="app.services.email_service")
     monkeypatch.setattr(settings, "email_provider", "brevo")
     monkeypatch.setattr(settings, "brevo_api_key", SecretStr("test-api-key"))
     monkeypatch.setattr(settings, "email_from_email", "no-reply@example.test")
@@ -257,6 +258,9 @@ def test_brevo_sender_uses_https_api_and_builds_frontend_reset_link(monkeypatch)
 
         def __exit__(self, *_args):
             return None
+
+        def read(self):
+            return b'{"messageId":"<brevo-message-id>"}'
 
     def fake_urlopen(request, *, timeout):
         sent_requests.append((request, timeout))
@@ -282,6 +286,11 @@ def test_brevo_sender_uses_https_api_and_builds_frontend_reset_link(monkeypatch)
     )
     assert "htmlContent" in payload
     assert "Crear contraseña nueva" in payload["htmlContent"]
+    assert "No lo compartas con nadie." in payload["textContent"]
+    assert "Todos los derechos reservados." in payload["htmlContent"]
+    assert "message_id=<brevo-message-id>" in caplog.text
+    assert "user@example.test" not in caplog.text
+    assert "abc/def-token" not in caplog.text
 
 
 def test_brevo_sender_logs_http_failure_without_exposing_provider_response(monkeypatch, caplog):
