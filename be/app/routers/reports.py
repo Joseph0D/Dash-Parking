@@ -2,6 +2,7 @@
 Router: reports.py
 Qué: Dashboard administrativo filtrable (RF-009, RF-017). Solo administrador.
 """
+
 from __future__ import annotations
 
 import uuid

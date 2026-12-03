@@ -25,9 +25,7 @@ class Settings(BaseSettings):
     app_env: str = "development"
 
     # Sprint 0 usaba datos en memoria; desde este entregable la app requiere PostgreSQL real.
-    database_url: str = (
-        "postgresql+psycopg://dash_parking:dash_parking@localhost:5432/dash_parking"
-    )
+    database_url: str = "postgresql+psycopg://dash_parking:dash_parking@localhost:5432/dash_parking"
 
     # Base legada que se conserva como respaldo; no es la fuente de disponibilidad nueva.
     parking_database_url: str = (
@@ -78,9 +76,7 @@ class Settings(BaseSettings):
     @property
     def brevo_configured(self) -> bool:
         return bool(
-            self.brevo_api_key
-            and self.brevo_api_key.get_secret_value()
-            and self.email_from_email
+            self.brevo_api_key and self.brevo_api_key.get_secret_value() and self.email_from_email
         )
 
     @property
@@ -91,9 +87,7 @@ class Settings(BaseSettings):
 
     @property
     def cors_origins_list(self) -> list[str]:
-        return [
-            origin.strip() for origin in self.cors_origins.split(",") if origin.strip()
-        ]
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
     def validate_production_config(self) -> None:
         if self.app_env.casefold() != "production":
@@ -103,16 +97,16 @@ class Settings(BaseSettings):
             raise ValueError("DATABASE_URL debe apuntar a PostgreSQL en producción")
         sslmode = parse_qs(urlsplit(self.database_url).query).get("sslmode", [""])[0]
         if sslmode not in {"require", "verify-ca", "verify-full"}:
-            raise ValueError(
-                "DATABASE_URL debe exigir TLS con sslmode=require o superior"
-            )
+            raise ValueError("DATABASE_URL debe exigir TLS con sslmode=require o superior")
         if len(self.jwt_secret) < 32 or self.jwt_secret == "change-me-in-.env":
-            raise ValueError(
-                "JWT_SECRET debe ser un secreto aleatorio de al menos 32 caracteres"
-            )
+            raise ValueError("JWT_SECRET debe ser un secreto aleatorio de al menos 32 caracteres")
         frontend_url = urlsplit(self.frontend_base_url)
-        if frontend_url.scheme != "https" or not frontend_url.netloc:
-            raise ValueError("FRONTEND_BASE_URL debe usar HTTPS en producción")
+        if (
+            frontend_url.scheme != "https"
+            or not frontend_url.netloc
+            or frontend_url.hostname in {"localhost", "127.0.0.1", "::1"}
+        ):
+            raise ValueError("FRONTEND_BASE_URL debe usar HTTPS y un dominio público en producción")
         origins = self.cors_origins_list
         if not origins or any(not _is_https_origin(origin) for origin in origins):
             raise ValueError("CORS_ORIGINS debe contener únicamente orígenes HTTPS")

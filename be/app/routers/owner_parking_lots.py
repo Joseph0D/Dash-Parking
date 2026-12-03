@@ -1,4 +1,5 @@
 """Endpoints de gestión aislada de parqueaderos para el rol dueño."""
+
 from __future__ import annotations
 
 import uuid
@@ -54,11 +55,15 @@ def _translate_errors() -> Generator[None, None, None]:
 def list_vehicle_categories(
     db: Session = Depends(get_db),
 ) -> list[VehicleCategoryResponse]:
-    categories = db.execute(
-        select(VehicleCategory)
-        .where(VehicleCategory.is_active.is_(True))
-        .order_by(VehicleCategory.name)
-    ).scalars().all()
+    categories = (
+        db.execute(
+            select(VehicleCategory)
+            .where(VehicleCategory.is_active.is_(True))
+            .order_by(VehicleCategory.name)
+        )
+        .scalars()
+        .all()
+    )
     return [VehicleCategoryResponse.model_validate(category) for category in categories]
 
 

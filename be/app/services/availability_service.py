@@ -1,9 +1,10 @@
 """Disponibilidad y horarios sobre el catálogo canónico de la base UUID."""
+
 from __future__ import annotations
 
 import math
 import uuid
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta, timezone
 from decimal import Decimal
 
 from sqlalchemy import or_, select
@@ -58,12 +59,12 @@ def normalize_window(start: datetime, end: datetime) -> tuple[datetime, datetime
     def as_utc(value: datetime) -> datetime:
         if value.tzinfo is None:
             value = value.replace(tzinfo=COLOMBIA_TZ)
-        return value.astimezone(timezone.utc)
+        return value.astimezone(UTC)
 
     start_utc, end_utc = as_utc(start), as_utc(end)
     if end_utc <= start_utc:
         raise InvalidTimeWindowError("La hora de fin debe ser posterior a la de inicio")
-    if start_utc < datetime.now(timezone.utc) - PAST_TOLERANCE:
+    if start_utc < datetime.now(UTC) - PAST_TOLERANCE:
         raise InvalidTimeWindowError("La hora de inicio no puede estar en el pasado")
     return start_utc, end_utc
 
@@ -76,9 +77,13 @@ def _require_parking_lot(db: Session, parking_lot_id: uuid.UUID) -> ParkingLot:
 
 
 def _schedule_rows(db: Session, parking_lot_id: uuid.UUID) -> list[ParkingLotSchedule]:
-    return db.execute(
-        select(ParkingLotSchedule).where(ParkingLotSchedule.parking_lot_id == parking_lot_id)
-    ).scalars().all()
+    return (
+        db.execute(
+            select(ParkingLotSchedule).where(ParkingLotSchedule.parking_lot_id == parking_lot_id)
+        )
+        .scalars()
+        .all()
+    )
 
 
 def schedule_is_configured(db: Session, parking_lot_id: uuid.UUID) -> bool:
@@ -134,9 +139,13 @@ def ensure_schedule_covers(
 
 
 def list_parking_lots(db: Session) -> list[ParkingLotResponse]:
-    lots = db.execute(
-        select(ParkingLot).where(ParkingLot.is_active.is_(True)).order_by(ParkingLot.name)
-    ).scalars().all()
+    lots = (
+        db.execute(
+            select(ParkingLot).where(ParkingLot.is_active.is_(True)).order_by(ParkingLot.name)
+        )
+        .scalars()
+        .all()
+    )
     return [
         ParkingLotResponse(
             id=lot.id,
@@ -169,17 +178,21 @@ def _active_rate(
     ).scalar_one_or_none()
 
 
-def list_vehicle_types(
-    db: Session, parking_lot_id: uuid.UUID
-) -> list[VehicleTypeResponse]:
+def list_vehicle_types(db: Session, parking_lot_id: uuid.UUID) -> list[VehicleTypeResponse]:
     _require_parking_lot(db, parking_lot_id)
-    categories = db.execute(
-        select(VehicleCategory)
-        .join(ParkingZone, ParkingZone.vehicle_category_id == VehicleCategory.id)
-        .where(ParkingZone.parking_lot_id == parking_lot_id, VehicleCategory.is_active.is_(True))
-        .distinct()
-        .order_by(VehicleCategory.name)
-    ).scalars().all()
+    categories = (
+        db.execute(
+            select(VehicleCategory)
+            .join(ParkingZone, ParkingZone.vehicle_category_id == VehicleCategory.id)
+            .where(
+                ParkingZone.parking_lot_id == parking_lot_id, VehicleCategory.is_active.is_(True)
+            )
+            .distinct()
+            .order_by(VehicleCategory.name)
+        )
+        .scalars()
+        .all()
+    )
     today = now_colombia().date()
     result = []
     for category in categories:
@@ -206,11 +219,11 @@ def _spaces_with_status(
     conditions = [ParkingSpot.parking_lot_id == parking_lot_id]
     if category_id is not None:
         conditions.append(ParkingSpot.vehicle_category_id == category_id)
-    spots = db.execute(
-        select(ParkingSpot)
-        .where(*conditions)
-        .order_by(ParkingSpot.code)
-    ).scalars().all()
+    spots = (
+        db.execute(select(ParkingSpot).where(*conditions).order_by(ParkingSpot.code))
+        .scalars()
+        .all()
+    )
     if not spots:
         return []
 
@@ -253,11 +266,15 @@ def get_zone_availability(
     db: Session, parking_lot_id: uuid.UUID, start: datetime, end: datetime
 ) -> AvailabilityResponse:
     _require_parking_lot(db, parking_lot_id)
-    zones = db.execute(
-        select(ParkingZone)
-        .where(ParkingZone.parking_lot_id == parking_lot_id)
-        .order_by(ParkingZone.name)
-    ).scalars().all()
+    zones = (
+        db.execute(
+            select(ParkingZone)
+            .where(ParkingZone.parking_lot_id == parking_lot_id)
+            .order_by(ParkingZone.name)
+        )
+        .scalars()
+        .all()
+    )
     if schedule_is_configured(db, parking_lot_id):
         ensure_schedule_covers(db, parking_lot_id, start, end)
 
@@ -292,12 +309,16 @@ def get_spaces(
     end: datetime,
 ) -> SpacesResponse:
     _require_parking_lot(db, parking_lot_id)
-    zone = db.execute(
-        select(ParkingZone).where(
-            ParkingZone.parking_lot_id == parking_lot_id,
-            ParkingZone.vehicle_category_id == vehicle_type_id,
+    zone = (
+        db.execute(
+            select(ParkingZone).where(
+                ParkingZone.parking_lot_id == parking_lot_id,
+                ParkingZone.vehicle_category_id == vehicle_type_id,
+            )
         )
-    ).scalars().first()
+        .scalars()
+        .first()
+    )
     if zone is None:
         raise NotFoundError("Ese tipo de vehículo no tiene zona en este parqueadero")
     if schedule_is_configured(db, parking_lot_id):

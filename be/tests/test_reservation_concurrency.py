@@ -1,11 +1,12 @@
 """PostgreSQL integration test for simultaneous reservations of a single space."""
+
 from __future__ import annotations
 
 import os
 import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi import HTTPException
@@ -23,7 +24,6 @@ from app.models.vehicle import Vehicle
 from app.models.vehicle_category import VehicleCategory
 from app.routers.reservations import create as create_reservation_endpoint
 from app.schemas.reservation import ReservationCreateRequest
-
 
 DATABASE_URL = os.getenv("RESERVATION_TEST_DATABASE_URL")
 requires_postgres = pytest.mark.skipif(
@@ -110,7 +110,7 @@ def test_concurrent_overlapping_reservations_cannot_claim_same_spot():
             setup.commit()
 
         barrier = threading.Barrier(2)
-        start = datetime.now(timezone.utc) + timedelta(days=2)
+        start = datetime.now(UTC) + timedelta(days=2)
         end = start + timedelta(hours=2)
 
         def reserve(vehicle_id: uuid.UUID) -> int:
@@ -140,9 +140,7 @@ def test_concurrent_overlapping_reservations_cannot_claim_same_spot():
             cleanup.execute(delete(ParkingSpot).where(ParkingSpot.id == spot_id))
             cleanup.execute(delete(ParkingZone).where(ParkingZone.id == zone_id))
             cleanup.execute(
-                delete(ParkingLotSchedule).where(
-                    ParkingLotSchedule.parking_lot_id == lot_id
-                )
+                delete(ParkingLotSchedule).where(ParkingLotSchedule.parking_lot_id == lot_id)
             )
             cleanup.execute(delete(Vehicle).where(Vehicle.id.in_(vehicle_ids)))
             cleanup.execute(delete(ParkingLot).where(ParkingLot.id == lot_id))

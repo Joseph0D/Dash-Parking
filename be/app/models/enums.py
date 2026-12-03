@@ -3,6 +3,7 @@ Módulo: enums.py
 Qué: Enumeraciones de dominio compartidas entre modelos ORM y esquemas Pydantic.
 Para qué: Evitar strings "mágicos" repetidos entre capas (RNF-004 integridad del dato).
 """
+
 from __future__ import annotations
 
 from enum import Enum

@@ -8,10 +8,10 @@ Impacto: Si falla, el cliente no puede ver qué horarios tienen espacio antes de
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime
-import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.exc import OperationalError

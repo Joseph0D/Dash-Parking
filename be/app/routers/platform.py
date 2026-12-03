@@ -54,9 +54,7 @@ def _client_response(client: User) -> PlatformClientResponse:
     )
 
 
-def _parking_lot_response(
-    lot: ParkingLot, owner: User | None
-) -> PlatformParkingLotResponse:
+def _parking_lot_response(lot: ParkingLot, owner: User | None) -> PlatformParkingLotResponse:
     owner_name = None
     if owner is not None:
         owner_name = " ".join(part for part in (owner.name, owner.surname) if part)
@@ -119,11 +117,15 @@ def list_clients(
     _platform_owner: User = Depends(require_platform_owner),
     db: Session = Depends(get_db),
 ) -> list[PlatformClientResponse]:
-    clients = db.execute(
-        select(User)
-        .where(User.role == UserRole.CLIENT)
-        .order_by(User.created_at.desc(), User.name, User.email)
-    ).scalars().all()
+    clients = (
+        db.execute(
+            select(User)
+            .where(User.role == UserRole.CLIENT)
+            .order_by(User.created_at.desc(), User.name, User.email)
+        )
+        .scalars()
+        .all()
+    )
     return [_client_response(client) for client in clients]
 
 
@@ -180,11 +182,15 @@ def list_owners(
     _platform_owner: User = Depends(require_platform_owner),
     db: Session = Depends(get_db),
 ) -> list[PlatformOwnerResponse]:
-    owners = db.execute(
-        select(User)
-        .where(User.role == UserRole.OWNER)
-        .order_by(User.name, User.surname, User.email)
-    ).scalars().all()
+    owners = (
+        db.execute(
+            select(User)
+            .where(User.role == UserRole.OWNER)
+            .order_by(User.name, User.surname, User.email)
+        )
+        .scalars()
+        .all()
+    )
     owner_ids = [owner.id for owner in owners]
     counts: dict[uuid.UUID, int] = {}
     if owner_ids:
@@ -195,10 +201,7 @@ def list_owners(
                 .group_by(ParkingLot.owner_id)
             ).all()
         )
-    return [
-        _owner_response(owner, counts.get(owner.id, 0))
-        for owner in owners
-    ]
+    return [_owner_response(owner, counts.get(owner.id, 0)) for owner in owners]
 
 
 @router.patch("/owners/{owner_id}", response_model=PlatformOwnerResponse)
@@ -303,9 +306,8 @@ def update_parking_lot(
     except IntegrityError as exc:
         db.rollback()
         constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
-        if (
-            (constraint and "identification" in constraint)
-            or "parking_lots.identification" in str(exc.orig)
+        if (constraint and "identification" in constraint) or "parking_lots.identification" in str(
+            exc.orig
         ):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,

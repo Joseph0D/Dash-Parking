@@ -35,7 +35,12 @@ export function ForgotPasswordPage() {
           Ingresa el correo de tu cuenta. Si está registrado, recibirás un enlace temporal.
         </p>
         {error && <div className="form-error" role="alert">{error}</div>}
-        {message && <div className="form-success" role="status">{message}</div>}
+        {message && (
+          <div className="form-success" role="status">
+            {message}
+            <p>Revisa también las carpetas de spam o promociones. El correo puede tardar unos minutos.</p>
+          </div>
+        )}
         <form onSubmit={submit}>
           <div className="form-field">
             <label htmlFor="reset-email">Correo electrónico</label>

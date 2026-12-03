@@ -5,10 +5,11 @@ Para qué: Centraliza la lógica de agregación/filtrado para no duplicarla en e
 Impacto: Es la fuente de la cifra de "ganancia total" que ve el propietario — un filtro mal
          aplicado distorsiona directamente la métrica financiera reportada (RN-029, RN-030).
 """
+
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime, time, timezone
+from datetime import UTC, date, datetime, time
 from decimal import Decimal
 
 from sqlalchemy import func, select
@@ -16,8 +17,8 @@ from sqlalchemy.orm import Session
 
 from app.models.enums import PaymentStatus, VehicleType
 from app.models.parking_session import ParkingSession
-from app.models.payment import Payment
 from app.models.parking_spot import ParkingSpot
+from app.models.payment import Payment
 from app.models.vehicle import Vehicle
 from app.schemas.report import DailyBreakdown, DashboardResponse, VehicleTypeBreakdown
 
@@ -51,9 +52,11 @@ def build_dashboard(
     if vehicle_type is not None:
         query = query.where(Vehicle.vehicle_type == vehicle_type)
     if start_date is not None:
-        query = query.where(Payment.created_at >= datetime.combine(start_date, time.min, tzinfo=timezone.utc))
+        query = query.where(
+            Payment.created_at >= datetime.combine(start_date, time.min, tzinfo=UTC)
+        )
     if end_date is not None:
-        query = query.where(Payment.created_at <= datetime.combine(end_date, time.max, tzinfo=timezone.utc))
+        query = query.where(Payment.created_at <= datetime.combine(end_date, time.max, tzinfo=UTC))
 
     rows = db.execute(query).all()
 
@@ -90,9 +93,13 @@ def build_dashboard(
     if vehicle_type is not None:
         daily_query = daily_query.where(Vehicle.vehicle_type == vehicle_type)
     if start_date is not None:
-        daily_query = daily_query.where(Payment.created_at >= datetime.combine(start_date, time.min, tzinfo=timezone.utc))
+        daily_query = daily_query.where(
+            Payment.created_at >= datetime.combine(start_date, time.min, tzinfo=UTC)
+        )
     if end_date is not None:
-        daily_query = daily_query.where(Payment.created_at <= datetime.combine(end_date, time.max, tzinfo=timezone.utc))
+        daily_query = daily_query.where(
+            Payment.created_at <= datetime.combine(end_date, time.max, tzinfo=UTC)
+        )
     daily_query = daily_query.group_by("day").order_by("day")
 
     by_day = [

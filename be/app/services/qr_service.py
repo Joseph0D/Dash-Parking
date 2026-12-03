@@ -4,6 +4,7 @@ Qué: Genera y valida los tokens QR de un solo uso asociados a una sesión (RF-0
 Para qué: Permitir pagar/validar una sesión escaneando un código en lugar de digitar la placa.
 Impacto: Si el token se pudiera reutilizar, un mismo QR permitiría cobrar dos veces (RN-026).
 """
+
 from __future__ import annotations
 
 import base64

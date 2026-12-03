@@ -43,15 +43,11 @@ class ProfileUpdateRequest(BaseModel):
     email: str
 
 
-@router.post(
-    "/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED
-)
+@router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> TokenResponse:
     """Autoregistro público limitado a clientes."""
     email = str(payload.email).strip().lower()
-    existing = db.execute(
-        select(User).where(func.lower(User.email) == email)
-    ).scalar_one_or_none()
+    existing = db.execute(select(User).where(func.lower(User.email) == email)).scalar_one_or_none()
     if existing is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail="Ese correo ya está registrado"
@@ -93,9 +89,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse
     )
 
     email = str(payload.email).strip().lower()
-    user = db.execute(
-        select(User).where(func.lower(User.email) == email)
-    ).scalar_one_or_none()
+    user = db.execute(select(User).where(func.lower(User.email) == email)).scalar_one_or_none()
     if (
         user is None
         or not user.is_active
@@ -130,9 +124,7 @@ def request_password_reset(
         client_ip,
         background_tasks,
     )
-    return PasswordResetRequestResponse(
-        message=password_reset_service.GENERIC_REQUEST_MESSAGE
-    )
+    return PasswordResetRequestResponse(message=password_reset_service.GENERIC_REQUEST_MESSAGE)
 
 
 @router.post(
@@ -151,9 +143,7 @@ def confirm_password_reset(
         )
     except password_reset_service.InvalidPasswordResetTokenError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
-    return PasswordResetConfirmResponse(
-        message=password_reset_service.RESET_SUCCESS_MESSAGE
-    )
+    return PasswordResetConfirmResponse(message=password_reset_service.RESET_SUCCESS_MESSAGE)
 
 
 @router.get("/me", response_model=UserResponse)

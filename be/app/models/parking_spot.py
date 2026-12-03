@@ -4,9 +4,11 @@ Qué: Modelo ORM de un espacio físico del parqueadero.
 Para qué: Sustento de RF-002 (asignación automática) y RF-003 (consulta de ocupación).
 Impacto: Es la entidad que garantiza RN-004 (un espacio no puede tener dos vehículos a la vez).
 """
+
 from __future__ import annotations
 
 import uuid
+from typing import TYPE_CHECKING
 
 from sqlalchemy import Boolean, Enum, ForeignKey, Index, Integer, String, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -14,6 +16,12 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
 from app.models.enums import SpotStatus, VehicleType
 from app.models.guid import GUID
+
+if TYPE_CHECKING:
+    from app.models.parking_lot import ParkingLot
+    from app.models.parking_space_type import ParkingSpaceType
+    from app.models.parking_zone import ParkingZone
+    from app.models.vehicle_category import VehicleCategory
 
 
 class ParkingSpot(Base):
@@ -58,11 +66,11 @@ class ParkingSpot(Base):
         Enum(SpotStatus, name="spot_status"), nullable=False, default=SpotStatus.AVAILABLE
     )
 
-    parking_lot: Mapped["ParkingLot | None"] = relationship(
+    parking_lot: Mapped[ParkingLot | None] = relationship(
         back_populates="spots", foreign_keys=[parking_lot_id]
-    )  # noqa: F821
-    parking_zone: Mapped["ParkingZone | None"] = relationship(
+    )
+    parking_zone: Mapped[ParkingZone | None] = relationship(
         back_populates="spots", foreign_keys=[parking_zone_id]
-    )  # noqa: F821
-    vehicle_category: Mapped["VehicleCategory | None"] = relationship()  # noqa: F821
-    space_type: Mapped["ParkingSpaceType | None"] = relationship()  # noqa: F821
+    )
+    vehicle_category: Mapped[VehicleCategory | None] = relationship()
+    space_type: Mapped[ParkingSpaceType | None] = relationship()

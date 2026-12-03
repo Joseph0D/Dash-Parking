@@ -1,4 +1,5 @@
 """Schemas de espacios de parqueo (RF-002, RF-003)."""
+
 from __future__ import annotations
 
 import uuid

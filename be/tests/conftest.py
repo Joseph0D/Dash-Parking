@@ -6,6 +6,7 @@ Para qué: Aislar cada test con una base de datos SQLite en memoria, para no dep
 Impacto: Si esta base de datos de pruebas no se resetea entre tests, un test podría "ver" datos
          de otro y dar falsos positivos/negativos.
 """
+
 from __future__ import annotations
 
 import pytest
@@ -35,7 +36,9 @@ def db_session():
     session = TestingSessionLocal()
     session.add_all(
         [
-            VehicleCategory(code=vehicle_type.value, name=vehicle_type.value.title(), is_active=True)
+            VehicleCategory(
+                code=vehicle_type.value, name=vehicle_type.value.title(), is_active=True
+            )
             for vehicle_type in VehicleType
         ]
     )

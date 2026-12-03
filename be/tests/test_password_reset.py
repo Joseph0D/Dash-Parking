@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from pydantic import SecretStr
 from sqlalchemy import select
@@ -64,17 +64,12 @@ def test_reset_request_is_generic_rate_limited_and_stores_only_token_hash(
     active_tokens = [token for token in tokens if token.used_at is None]
     assert len(tokens) == 3
     assert len(active_tokens) == 1
-    assert active_tokens[0].expires_at - active_tokens[0].created_at == timedelta(
-        minutes=30
-    )
+    assert active_tokens[0].expires_at - active_tokens[0].created_at == timedelta(minutes=30)
     assert all(len(token.token_hash) == 64 for token in tokens)
     assert all(token.token_hash != raw for token in tokens for _, raw in sent_emails)
     attempts = db_session.execute(select(PasswordResetAttempt)).scalars().all()
     assert len(attempts) == 4
-    assert all(
-        len(attempt.email_hash) == 64 and len(attempt.ip_hash) == 64
-        for attempt in attempts
-    )
+    assert all(len(attempt.email_hash) == 64 and len(attempt.ip_hash) == 64 for attempt in attempts)
 
 
 def test_password_reset_token_is_one_time_and_changes_login_password(
@@ -155,7 +150,7 @@ def test_expired_password_reset_token_is_rejected(client, db_session, monkeypatc
         json={"email": "eva-reset@example.com"},
     )
     token = db_session.execute(select(PasswordResetToken)).scalar_one()
-    token.expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+    token.expires_at = datetime.now(UTC) - timedelta(seconds=1)
     db_session.commit()
 
     response = client.post(
@@ -233,19 +228,16 @@ def test_smtp_sender_uses_tls_and_builds_frontend_reset_link(monkeypatch):
             sent.append(message)
 
     fake_server = FakeSMTP()
-    monkeypatch.setattr(
-        email_service.smtplib, "SMTP", lambda *_args, **_kwargs: fake_server
-    )
+    monkeypatch.setattr(email_service.smtplib, "SMTP", lambda *_args, **_kwargs: fake_server)
 
     email_service.send_password_reset_email("user@example.test", "abc/def-token")
 
     assert fake_server.tls_context is not None
     assert fake_server.credentials == ("test-user", "not-a-real-password")
     assert sent[0]["To"] == "user@example.test"
-    assert (
-        "https://parking.example.test/restablecer-contrasena?token=abc%2Fdef-token"
-        in sent[0].get_content()
-    )
+    reset_link = "https://parking.example.test/restablecer-contrasena?token=abc%2Fdef-token"
+    assert reset_link in sent[0].get_body(preferencelist=("plain",)).get_content()
+    assert reset_link in sent[0].get_body(preferencelist=("html",)).get_content()
 
 
 def test_brevo_sender_uses_https_api_and_builds_frontend_reset_link(monkeypatch):
@@ -288,11 +280,11 @@ def test_brevo_sender_uses_https_api_and_builds_frontend_reset_link(monkeypatch)
         "https://parking.example.test/restablecer-contrasena?token=abc%2Fdef-token"
         in payload["textContent"]
     )
+    assert "htmlContent" in payload
+    assert "Crear contraseña nueva" in payload["htmlContent"]
 
 
-def test_brevo_sender_logs_http_failure_without_exposing_provider_response(
-    monkeypatch, caplog
-):
+def test_brevo_sender_logs_http_failure_without_exposing_provider_response(monkeypatch, caplog):
     monkeypatch.setattr(settings, "email_provider", "brevo")
     monkeypatch.setattr(settings, "brevo_api_key", SecretStr("test-api-key"))
     monkeypatch.setattr(settings, "email_from_email", "no-reply@example.test")
@@ -307,9 +299,7 @@ def test_brevo_sender_logs_http_failure_without_exposing_provider_response(
         def __exit__(self, *_args):
             return None
 
-    monkeypatch.setattr(
-        email_service, "urlopen", lambda *_args, **_kwargs: FakeResponse()
-    )
+    monkeypatch.setattr(email_service, "urlopen", lambda *_args, **_kwargs: FakeResponse())
 
     email_service.send_password_reset_email("user@example.test", "test-token")
 

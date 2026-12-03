@@ -1,14 +1,24 @@
 """Modelo del parqueadero y su propietario dentro de la base UUID."""
+
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import Boolean, CheckConstraint, DateTime, Float, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
 from app.models.guid import GUID
+
+if TYPE_CHECKING:
+    from app.models.parking_lot_member import ParkingLotMember
+    from app.models.parking_lot_schedule import ParkingLotSchedule
+    from app.models.parking_rate import ParkingRate
+    from app.models.parking_spot import ParkingSpot
+    from app.models.parking_zone import ParkingZone
+    from app.models.user import User
 
 
 class ParkingLot(Base):
@@ -39,22 +49,22 @@ class ParkingLot(Base):
     longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False
     )
 
-    owner: Mapped["User | None"] = relationship(back_populates="parking_lots")  # noqa: F821
-    zones: Mapped[list["ParkingZone"]] = relationship(
+    owner: Mapped[User | None] = relationship(back_populates="parking_lots")
+    zones: Mapped[list[ParkingZone]] = relationship(
         back_populates="parking_lot", cascade="all, delete-orphan"
-    )  # noqa: F821
-    spots: Mapped[list["ParkingSpot"]] = relationship(
+    )
+    spots: Mapped[list[ParkingSpot]] = relationship(
         back_populates="parking_lot", foreign_keys="ParkingSpot.parking_lot_id"
-    )  # noqa: F821
-    schedules: Mapped[list["ParkingLotSchedule"]] = relationship(
+    )
+    schedules: Mapped[list[ParkingLotSchedule]] = relationship(
         back_populates="parking_lot", cascade="all, delete-orphan"
-    )  # noqa: F821
-    rates: Mapped[list["ParkingRate"]] = relationship(
+    )
+    rates: Mapped[list[ParkingRate]] = relationship(
         back_populates="parking_lot", cascade="all, delete-orphan"
-    )  # noqa: F821
-    memberships: Mapped[list["ParkingLotMember"]] = relationship(
+    )
+    memberships: Mapped[list[ParkingLotMember]] = relationship(
         back_populates="parking_lot", cascade="all, delete-orphan"
-    )  # noqa: F821
+    )

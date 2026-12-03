@@ -35,9 +35,7 @@ def run() -> None:
         raise RuntimeError("Las migraciones de despliegue requieren PostgreSQL")
 
     migration_directory = _migration_directory()
-    migrations = {
-        filename: migration_directory / filename for filename in MIGRATION_FILES
-    }
+    migrations = {filename: migration_directory / filename for filename in MIGRATION_FILES}
     missing = [str(path) for path in migrations.values() if not path.is_file()]
     if missing:
         raise FileNotFoundError(f"Faltan archivos de migración: {', '.join(missing)}")

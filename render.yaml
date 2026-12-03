@@ -6,7 +6,7 @@ services:
     region: virginia
     dockerContext: .
     dockerfilePath: ./be/Dockerfile
-    healthCheckPath: /health
+    healthCheckPath: /ready
     autoDeployTrigger: "off"
     envVars:
       - key: APP_ENV

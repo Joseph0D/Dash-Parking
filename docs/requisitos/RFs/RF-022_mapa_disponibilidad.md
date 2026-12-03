@@ -23,7 +23,11 @@ Los cupos futuros se calculan para ese intervalo: una reserva del martes no ocup
   backend y en la base de datos.
 - Las ubicaciones de demostración se identifican como ficticias; no se presentan como negocios
   reales.
-- La búsqueda de direcciones usa Leaflet/OpenStreetMap y se ejecuta tras una acción explícita.
+- Leaflet/OpenStreetMap presenta el mapa; la búsqueda intenta Photon y usa Nominatim como respaldo.
+- Al mover o seleccionar el pin, la aplicación guarda las coordenadas y solicita la dirección
+  aproximada mediante geocodificación inversa.
+- Los servicios públicos de geocodificación no tienen SLA; si fallan, el usuario puede conservar
+  las coordenadas y completar la dirección manualmente.
 
 ## Trazabilidad de implementación
 

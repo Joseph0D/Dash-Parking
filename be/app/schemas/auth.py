@@ -1,4 +1,5 @@
 """Schemas de autenticación, registro y recuperación de contraseña."""
+
 from __future__ import annotations
 
 import uuid

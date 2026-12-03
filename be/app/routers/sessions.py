@@ -1,7 +1,9 @@
 """
 Router: sessions.py
-Qué: Registro de ingreso/salida y consulta de la sesión activa (RF-001, RF-002, RF-003, RF-004, RF-005).
+Qué: Registro de ingreso/salida y consulta de la sesión activa.
+     Sustenta RF-001, RF-002, RF-003, RF-004 y RF-005.
 """
+
 from __future__ import annotations
 
 import uuid
@@ -44,14 +46,10 @@ class VehicleQREntryRequest(BaseModel):
 
 
 def _to_detail(db: Session, session: ParkingSession) -> SessionDetailResponse:
-    price_per_hour = rate_per_hour_for_spot(
-        db, session.spot, session.vehicle.vehicle_type
-    )
+    price_per_hour = rate_per_hour_for_spot(db, session.spot, session.vehicle.vehicle_type)
     seconds = elapsed_seconds(session.entry_time)
     estimated = (
-        calculate_amount(session.entry_time, price_per_hour)
-        if price_per_hour is not None
-        else 0
+        calculate_amount(session.entry_time, price_per_hour) if price_per_hour is not None else 0
     )
     return SessionDetailResponse(
         **SessionResponse.model_validate(session).model_dump(),
@@ -74,14 +72,19 @@ def entry(
     plate = normalize_plate(payload.plate)
     vehicle = db.execute(select(Vehicle).where(Vehicle.plate == plate)).scalar_one_or_none()
     if vehicle is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="La placa no está registrada como vehículo")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="La placa no está registrada como vehículo",
+        )
 
     try:
         session = register_entry(db, vehicle, payload.parking_lot_id)
     except VehicleAlreadyInsideError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except NoAvailableSpotError as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
     except ReservationLotMismatchError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
@@ -104,7 +107,9 @@ def entry_by_vehicle_qr(
     except VehicleAlreadyInsideError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except NoAvailableSpotError as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
     except ReservationLotMismatchError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     return _to_detail(db, session)
@@ -123,19 +128,25 @@ def list_active_sessions(
         lot_ids = {parking_lot_id}
     if not lot_ids:
         return []
-    sessions = db.execute(
-        select(ParkingSession)
-        .join(ParkingSpot, ParkingSpot.id == ParkingSession.spot_id)
-        .where(
-            ParkingSession.status == SessionStatus.ACTIVE,
-            ParkingSpot.parking_lot_id.in_(lot_ids),
+    sessions = (
+        db.execute(
+            select(ParkingSession)
+            .join(ParkingSpot, ParkingSpot.id == ParkingSession.spot_id)
+            .where(
+                ParkingSession.status == SessionStatus.ACTIVE,
+                ParkingSpot.parking_lot_id.in_(lot_ids),
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     return [_to_detail(db, s) for s in sessions]
 
 
 @router.get("/me/active", response_model=SessionDetailResponse | None)
-def my_active_session(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def my_active_session(
+    current_user: User = Depends(get_current_user), db: Session = Depends(get_db)
+):
     """Sesión activa del cliente autenticado (para el panel de usuario)."""
     session = db.execute(
         select(ParkingSession)
@@ -156,20 +167,30 @@ def get_by_plate(
     require_parking_lot_access(db, staff, parking_lot_id)
     session = get_active_session_for_plate(db, plate, parking_lot_id)
     if session is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No hay una sesión activa con esa placa")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="No hay una sesión activa con esa placa"
+        )
     return _to_detail(db, session)
 
 
 @router.get("/{session_id}", response_model=SessionDetailResponse)
-def get_session(session_id: uuid.UUID, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> SessionDetailResponse:
+def get_session(
+    session_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> SessionDetailResponse:
     session = db.get(ParkingSession, session_id)
     if session is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sesión no encontrada")
     if current_user.role == UserRole.CLIENT:
         if session.vehicle.owner_id != current_user.id:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sesión no encontrada")
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="Sesión no encontrada"
+            )
     elif current_user.role in {UserRole.ADMIN, UserRole.OPERATOR}:
         require_parking_lot_access(db, current_user, session.spot.parking_lot_id)
     else:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No tienes permisos para ver esta sesión")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="No tienes permisos para ver esta sesión"
+        )
     return _to_detail(db, session)

@@ -10,18 +10,19 @@ Impacto: Si falla, un vehículo podría ingresar sin espacio asignado, duplicar 
 Nota de migración: reemplaza la versión en memoria del Sprint 0. La interfaz pública
 (register_entry / register_exit) se mantuvo conceptualmente igual a propósito.
 """
+
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.models.enums import ReservationStatus, SessionStatus, SpotStatus, VehicleType
-from app.models.parking_session import ParkingSession
 from app.models.parking_rate import ParkingRate
+from app.models.parking_session import ParkingSession
 from app.models.parking_spot import ParkingSpot
 from app.models.rate import Rate
 from app.models.reservation import Reservation
@@ -92,9 +93,11 @@ def register_entry(
         )
     ).scalar_one_or_none()
     if active_session is not None:
-        raise VehicleAlreadyInsideError(f"El vehículo {vehicle.plate} ya se encuentra dentro del parqueadero")
+        raise VehicleAlreadyInsideError(
+            f"El vehículo {vehicle.plate} ya se encuentra dentro del parqueadero"
+        )
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     # RN-023: si hay una reserva vigente para esta placa que cubre "ahora", se vincula la sesión
     # a esa reserva y se usa el mismo espacio reservado.
@@ -109,13 +112,8 @@ def register_entry(
 
     if reservation is not None:
         spot = db.get(ParkingSpot, reservation.spot_id)
-        if (
-            parking_lot_id is not None
-            and (spot is None or spot.parking_lot_id != parking_lot_id)
-        ):
-            raise ReservationLotMismatchError(
-                "La reserva activa corresponde a otro parqueadero"
-            )
+        if parking_lot_id is not None and (spot is None or spot.parking_lot_id != parking_lot_id):
+            raise ReservationLotMismatchError("La reserva activa corresponde a otro parqueadero")
         reservation.status = ReservationStatus.COMPLETED
     else:
         reservation_in_window = (
@@ -137,26 +135,32 @@ def register_entry(
             )
             .exists()
         )
-        spot = db.execute(
-            select(ParkingSpot)
-            .where(
-                ParkingSpot.vehicle_type == vehicle.vehicle_type,
-                ParkingSpot.status == SpotStatus.AVAILABLE,
-                ParkingSpot.is_active.is_(True),
-                *(
-                    [ParkingSpot.parking_lot_id == parking_lot_id]
-                    if parking_lot_id is not None
-                    else []
-                ),
-                ~reservation_in_window,
-                ~session_in_progress,
+        spot = (
+            db.execute(
+                select(ParkingSpot)
+                .where(
+                    ParkingSpot.vehicle_type == vehicle.vehicle_type,
+                    ParkingSpot.status == SpotStatus.AVAILABLE,
+                    ParkingSpot.is_active.is_(True),
+                    *(
+                        [ParkingSpot.parking_lot_id == parking_lot_id]
+                        if parking_lot_id is not None
+                        else []
+                    ),
+                    ~reservation_in_window,
+                    ~session_in_progress,
+                )
+                .order_by(ParkingSpot.code)
+                .with_for_update(skip_locked=True)
             )
-            .order_by(ParkingSpot.code)
-            .with_for_update(skip_locked=True)
-        ).scalars().first()
+            .scalars()
+            .first()
+        )
 
     if spot is None:
-        raise NoAvailableSpotError("No hay espacios disponibles en este momento para este tipo de vehículo")
+        raise NoAvailableSpotError(
+            "No hay espacios disponibles en este momento para este tipo de vehículo"
+        )
 
     spot.status = SpotStatus.OCCUPIED
 
@@ -197,10 +201,8 @@ def close_session(db: Session, session: ParkingSession) -> ParkingSession:
     Se invoca únicamente después de que el pago quedó confirmado (RF-006/RF-014), para que una
     sesión nunca se cierre sin trazabilidad de cobro (RN-011).
     """
-    now = datetime.now(timezone.utc)
-    price_per_hour = rate_per_hour_for_spot(
-        db, session.spot, session.vehicle.vehicle_type
-    )
+    now = datetime.now(UTC)
+    price_per_hour = rate_per_hour_for_spot(db, session.spot, session.vehicle.vehicle_type)
     if price_per_hour is None:
         raise NoActiveRateError("No hay una tarifa configurada para este tipo de vehículo")
 

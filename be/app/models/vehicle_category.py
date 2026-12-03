@@ -1,4 +1,5 @@
 """Catálogo de tipos de vehículo con claves estables para zonas y espacios."""
+
 from __future__ import annotations
 
 import uuid

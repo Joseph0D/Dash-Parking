@@ -1,4 +1,5 @@
 """Tarifa de un parqueadero por categoría y periodo de vigencia."""
+
 from __future__ import annotations
 
 import uuid
@@ -50,5 +51,5 @@ class ParkingRate(Base):
     valid_from: Mapped[date] = mapped_column(Date, nullable=False)
     valid_to: Mapped[date | None] = mapped_column(Date, nullable=True)
 
-    parking_lot: Mapped["ParkingLot"] = relationship(back_populates="rates")  # noqa: F821
-    vehicle_category: Mapped["VehicleCategory"] = relationship()  # noqa: F821
+    parking_lot: Mapped[ParkingLot] = relationship(back_populates="rates")  # noqa: F821
+    vehicle_category: Mapped[VehicleCategory] = relationship()  # noqa: F821

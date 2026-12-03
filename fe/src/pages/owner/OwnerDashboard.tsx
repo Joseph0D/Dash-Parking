@@ -1,9 +1,10 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from "react-leaflet";
 import * as ownerApi from "../../api/owner";
+import { reverseGeocodeParkingAddress, searchParkingAddress } from "../../api/geocoding";
 import { getErrorMessage } from "../../api/errors";
 import type {
   OwnerInventoryInput,
@@ -129,47 +130,52 @@ function LocationPicker({
 }) {
   const [search, setSearch] = useState(value.address);
   const [searching, setSearching] = useState(false);
+  const [locating, setLocating] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [locationStatus, setLocationStatus] = useState<string | null>(null);
+  const locationRequest = useRef(0);
   const position: [number, number] = [value.latitude, value.longitude];
 
-  async function searchAddress(event: FormEvent) {
-    event.preventDefault();
+  async function searchAddress() {
+    const requestId = ++locationRequest.current;
     setSearching(true);
     setSearchError(null);
+    setLocationStatus(null);
     try {
-      const query = new URLSearchParams({
-        format: "jsonv2",
-        limit: "1",
-        countrycodes: "co",
-        q: search,
-      });
-      const response = await fetch(`https://nominatim.openstreetmap.org/search?${query}`);
-      if (!response.ok) throw new Error("No se pudo buscar la dirección. Intenta de nuevo.");
-      const results = (await response.json()) as { display_name: string; lat: string; lon: string }[];
-      const result = results[0];
-      if (!result) throw new Error("No se encontró la dirección. Marca el punto en el mapa.");
-      const latitude = Number(result.lat);
-      const longitude = Number(result.lon);
-      if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
-        throw new Error("El servicio devolvió coordenadas inválidas.");
-      }
-      onChange({
-        address: result.display_name,
-        latitude,
-        longitude,
-      });
+      const result = await searchParkingAddress(search);
+      if (requestId !== locationRequest.current) return;
+      onChange(result);
       onPositionSelected?.();
-      setSearch(result.display_name);
-    } catch (error) {
-      setSearchError(getErrorMessage(error));
+      setSearch(result.address);
+      setLocationStatus("Dirección encontrada y punto actualizado en el mapa.");
+    } catch (cause) {
+      if (requestId === locationRequest.current) setSearchError(getErrorMessage(cause));
     } finally {
-      setSearching(false);
+      if (requestId === locationRequest.current) setSearching(false);
     }
   }
 
-  function setPosition(next: [number, number]) {
+  async function setPosition(next: [number, number]) {
+    const requestId = ++locationRequest.current;
+    setSearching(false);
     onChange({ ...value, latitude: next[0], longitude: next[1] });
     onPositionSelected?.();
+    setSearchError(null);
+    setLocationStatus("Punto seleccionado; buscando su dirección...");
+    setLocating(true);
+    try {
+      const address = await reverseGeocodeParkingAddress(next[0], next[1]);
+      if (requestId !== locationRequest.current) return;
+      onChange({ address, latitude: next[0], longitude: next[1] });
+      setSearch(address);
+      setLocationStatus("Punto y dirección actualizados.");
+    } catch (cause) {
+      if (requestId !== locationRequest.current) return;
+      setLocationStatus("Las coordenadas se guardaron; verifica o completa la dirección.");
+      setSearchError(getErrorMessage(cause));
+    } finally {
+      if (requestId === locationRequest.current) setLocating(false);
+    }
   }
 
   return (
@@ -180,21 +186,29 @@ function LocationPicker({
           id="lot-address"
           required
           minLength={3}
+          disabled={searching || locating}
           value={search}
           onChange={(event) => {
             setSearch(event.target.value);
             onChange({ ...value, address: event.target.value });
           }}
         />
-        <Button type="button" variant="secondary" loading={searching} onClick={searchAddress}>
+        <Button
+          type="button"
+          variant="secondary"
+          loading={searching}
+          disabled={locating}
+          onClick={searchAddress}
+        >
           Buscar dirección
         </Button>
       </div>
       {searchError && <p className="owner-error" role="alert">{searchError}</p>}
+      {locationStatus && <p className="owner-hint" role="status">{locationStatus}</p>}
       <p className="owner-hint">También puedes hacer clic en el mapa o arrastrar el marcador.</p>
       <p className="owner-hint">
-        Búsqueda geográfica mediante{" "}
-        <a href="https://nominatim.org/" target="_blank" rel="noreferrer">Nominatim</a>.
+        Búsqueda con <a href="https://photon.komoot.io/" target="_blank" rel="noreferrer">Photon</a>{" "}
+        y respaldo de <a href="https://nominatim.org/" target="_blank" rel="noreferrer">Nominatim</a>.
       </p>
       <div className="owner-map-frame">
         <MapContainer center={position} zoom={14} scrollWheelZoom className="owner-map">

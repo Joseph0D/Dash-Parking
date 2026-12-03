@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, time, timedelta, timezone
+from datetime import UTC, datetime, time, timedelta
 
 from sqlalchemy import select
 
@@ -17,9 +17,7 @@ from app.scripts.seed import seed_vehicle_categories
 from app.services.availability_service import COLOMBIA_TZ
 
 
-def _register(
-    client, db_session, email: str, account_type: str = "owner"
-) -> tuple[dict, dict]:
+def _register(client, db_session, email: str, account_type: str = "owner") -> tuple[dict, dict]:
     if account_type == "client":
         response = client.post(
             "/api/v1/auth/register",
@@ -45,9 +43,7 @@ def _register(
         "/api/v1/auth/login",
         json={"email": "platform-test@example.com", "password": "platformpassword1"},
     )
-    platform_headers = {
-        "Authorization": f"Bearer {platform_login.json()['access_token']}"
-    }
+    platform_headers = {"Authorization": f"Bearer {platform_login.json()['access_token']}"}
     created = client.post(
         "/api/v1/platform/owners",
         headers=platform_headers,
@@ -55,9 +51,7 @@ def _register(
     )
     assert created.status_code == 201, created.text
     temp_password = created.json()["temporary_password"]
-    login = client.post(
-        "/api/v1/auth/login", json={"email": email, "password": temp_password}
-    )
+    login = client.post("/api/v1/auth/login", json={"email": email, "password": temp_password})
     assert login.status_code == 200
     temporary_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
     changed = client.post(
@@ -149,50 +143,48 @@ def test_owner_registration_and_parking_lot_access_are_isolated(client, db_sessi
 
     own_lots = client.get("/api/v1/owner/parking-lots", headers=first_headers)
     other_lots = client.get("/api/v1/owner/parking-lots", headers=second_headers)
-    denied_detail = client.get(
-        f"/api/v1/owner/parking-lots/{lot['id']}", headers=second_headers
-    )
+    denied_detail = client.get(f"/api/v1/owner/parking-lots/{lot['id']}", headers=second_headers)
     client_user, client_headers = _register(
         client, db_session, "normal-client@example.com", account_type="client"
     )
-    denied_by_role = client.get(
-        "/api/v1/owner/parking-lots", headers=client_headers
-    )
+    denied_by_role = client.get("/api/v1/owner/parking-lots", headers=client_headers)
 
     assert own_lots.status_code == 200 and len(own_lots.json()) == 1
     assert other_lots.status_code == 200 and other_lots.json() == []
     assert denied_detail.status_code == 404
     assert denied_by_role.status_code == 403
     assert client_user["user"]["role"] == "client"
-    assert client.post(
-        "/api/v1/auth/register",
-        json={
-            "name": "Unsafe",
-            "email": "unsafe-role@example.com",
-            "password": "securepassword1",
-            "account_type": "admin",
-        },
-    ).status_code == 422
-    assert client.post(
-        "/api/v1/auth/register",
-        json={
-            "name": "Unsafe Owner",
-            "email": "unsafe-owner@example.com",
-            "password": "securepassword1",
-            "account_type": "owner",
-        },
-    ).status_code == 422
+    assert (
+        client.post(
+            "/api/v1/auth/register",
+            json={
+                "name": "Unsafe",
+                "email": "unsafe-role@example.com",
+                "password": "securepassword1",
+                "account_type": "admin",
+            },
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            "/api/v1/auth/register",
+            json={
+                "name": "Unsafe Owner",
+                "email": "unsafe-owner@example.com",
+                "password": "securepassword1",
+                "account_type": "owner",
+            },
+        ).status_code
+        == 422
+    )
 
 
 def test_owner_created_administrator_is_scoped_to_assigned_lots(client, db_session):
     _, first_owner_headers = _register(client, db_session, "owner-a@example.com")
     _, second_owner_headers = _register(client, db_session, "owner-b@example.com")
-    first_lot, _ = _create_parking_lot(
-        client, db_session, first_owner_headers, "NIT-SCOPE-A"
-    )
-    second_lot, _ = _create_parking_lot(
-        client, db_session, second_owner_headers, "NIT-SCOPE-B"
-    )
+    first_lot, _ = _create_parking_lot(client, db_session, first_owner_headers, "NIT-SCOPE-A")
+    second_lot, _ = _create_parking_lot(client, db_session, second_owner_headers, "NIT-SCOPE-B")
 
     created = client.post(
         "/api/v1/owner/administrators",
@@ -213,20 +205,19 @@ def test_owner_created_administrator_is_scoped_to_assigned_lots(client, db_sessi
         "/api/v1/auth/login",
         json={"email": "lot-admin@example.com", "password": temp_password},
     )
-    temporary_headers = {
-        "Authorization": f"Bearer {temporary_login.json()['access_token']}"
-    }
-    assert client.get(
-        "/api/v1/staff/parking-lots", headers=temporary_headers
-    ).status_code == 403
-    assert client.post(
-        "/api/v1/auth/change-password",
-        headers=temporary_headers,
-        json={
-            "current_password": temp_password,
-            "new_password": "admin-password-1",
-        },
-    ).status_code == 200
+    temporary_headers = {"Authorization": f"Bearer {temporary_login.json()['access_token']}"}
+    assert client.get("/api/v1/staff/parking-lots", headers=temporary_headers).status_code == 403
+    assert (
+        client.post(
+            "/api/v1/auth/change-password",
+            headers=temporary_headers,
+            json={
+                "current_password": temp_password,
+                "new_password": "admin-password-1",
+            },
+        ).status_code
+        == 200
+    )
     admin_login = client.post(
         "/api/v1/auth/login",
         json={"email": "lot-admin@example.com", "password": "admin-password-1"},
@@ -259,22 +250,27 @@ def test_owner_created_administrator_is_scoped_to_assigned_lots(client, db_sessi
     assert public_occupancy.status_code == 200
     assert public_occupancy.json()["total_spots"] == 0
     assert cross_assignment.status_code == 404
-    assert client.delete(
-        f"/api/v1/owner/administrators/{admin_id}/parking-lots/{first_lot['id']}",
-        headers=first_owner_headers,
-    ).status_code == 204
-    assert client.get(
-        "/api/v1/staff/parking-lots", headers=admin_headers
-    ).json() == []
+    assert (
+        client.delete(
+            f"/api/v1/owner/administrators/{admin_id}/parking-lots/{first_lot['id']}",
+            headers=first_owner_headers,
+        ).status_code
+        == 204
+    )
+    assert client.get("/api/v1/staff/parking-lots", headers=admin_headers).json() == []
 
 
 def test_owner_cannot_reduce_inventory_below_active_sessions(client, db_session):
     owner_data, headers = _register(client, db_session, "inventory-owner@example.com")
     lot, category = _create_parking_lot(client, db_session, headers)
     user = db_session.get(User, uuid.UUID(owner_data["user"]["id"]))
-    spots = db_session.execute(
-        select(ParkingSpot).where(ParkingSpot.parking_lot_id == uuid.UUID(lot["id"]))
-    ).scalars().all()
+    spots = (
+        db_session.execute(
+            select(ParkingSpot).where(ParkingSpot.parking_lot_id == uuid.UUID(lot["id"]))
+        )
+        .scalars()
+        .all()
+    )
     for index, spot in enumerate(spots):
         vehicle = Vehicle(
             plate=f"TST{index:03d}",
@@ -288,7 +284,7 @@ def test_owner_cannot_reduce_inventory_below_active_sessions(client, db_session)
             ParkingSession(
                 vehicle_id=vehicle.id,
                 spot_id=spot.id,
-                entry_time=datetime.now(timezone.utc),
+                entry_time=datetime.now(UTC),
                 status=SessionStatus.ACTIVE,
             )
         )
@@ -311,12 +307,19 @@ def test_owner_cannot_reduce_inventory_below_active_sessions(client, db_session)
     )
 
     assert response.status_code == 409
-    assert len(db_session.execute(
-        select(ParkingSpot).where(
-            ParkingSpot.parking_lot_id == uuid.UUID(lot["id"]),
-            ParkingSpot.is_active.is_(True),
+    assert (
+        len(
+            db_session.execute(
+                select(ParkingSpot).where(
+                    ParkingSpot.parking_lot_id == uuid.UUID(lot["id"]),
+                    ParkingSpot.is_active.is_(True),
+                )
+            )
+            .scalars()
+            .all()
         )
-    ).scalars().all()) == 2
+        == 2
+    )
 
 
 def test_schedule_update_cannot_exclude_a_confirmed_reservation(client, db_session):
@@ -331,14 +334,18 @@ def test_schedule_update_cannot_exclude_a_confirmed_reservation(client, db_sessi
     )
     db_session.add(vehicle)
     db_session.flush()
-    spot = db_session.execute(
-        select(ParkingSpot)
-        .where(ParkingSpot.parking_lot_id == uuid.UUID(lot["id"]))
-        .order_by(ParkingSpot.code)
-    ).scalars().first()
+    spot = (
+        db_session.execute(
+            select(ParkingSpot)
+            .where(ParkingSpot.parking_lot_id == uuid.UUID(lot["id"]))
+            .order_by(ParkingSpot.code)
+        )
+        .scalars()
+        .first()
+    )
     local_date = datetime.now(COLOMBIA_TZ).date() + timedelta(days=3)
     local_start = datetime.combine(local_date, time(10), tzinfo=COLOMBIA_TZ)
-    start = local_start.astimezone(timezone.utc)
+    start = local_start.astimezone(UTC)
     end = start + timedelta(hours=1)
     db_session.add(
         Reservation(

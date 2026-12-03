@@ -4,10 +4,11 @@ Qué: Modelo ORM del token de un solo uso que representa el pase QR de una sesi�
 Para qué: Permitir validar la sesión desde un QR sin exponer el UUID interno directamente.
 Impacto: Si el token se pudiera reutilizar, un mismo QR permitiría cobrar la sesión más de una vez.
 """
+
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
@@ -25,4 +26,6 @@ class QRToken(Base):
     )
     token: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
     used: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
+    )

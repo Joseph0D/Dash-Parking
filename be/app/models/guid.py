@@ -6,6 +6,7 @@ Para qué: Los modelos usaban `sqlalchemy.dialects.postgresql.UUID`, que no exis
 Impacto: Sin este tipo, el pipeline de CI (que usa SQLite en memoria, ver tests/conftest.py)
          no podría ejecutar ningún test que toque un modelo con id UUID.
 """
+
 from __future__ import annotations
 
 import uuid

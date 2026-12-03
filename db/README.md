@@ -41,6 +41,41 @@ administrador y los datos de ejemplo está bloqueado cuando `APP_ENV=production`
 [`docs/despliegue-publico.md`](../docs/despliegue-publico.md) para crear servicios y configurar
 variables sin incluir secretos en el repositorio.
 
+## Respaldo y restauración
+
+La aplicación usa **PostgreSQL**, no MongoDB. En producción, configura la retención automática y
+la recuperación a un punto en el tiempo (PITR) que ofrezca el plan del proveedor. Mantén además
+exportaciones cifradas en almacenamiento independiente: una copia en el mismo proveedor o
+volumen no protege frente al borrado de la cuenta o a un incidente regional. La cuenta de
+respaldo debe tener acceso mínimo y las claves de cifrado no deben guardarse junto al dump.
+
+Antes de una migración o cambio de esquema, crea un dump en formato custom y almacénalo fuera de
+la máquina de la aplicación. En PowerShell, con PostgreSQL Client Tools instaladas y
+`DATABASE_URL` configurada solo en el entorno local seguro:
+
+```powershell
+$backup = Join-Path $env:TEMP ("dash_parking-" + (Get-Date -Format "yyyyMMdd-HHmmss") + ".dump")
+pg_dump --format=custom --no-owner --file="$backup" "$env:DATABASE_URL"
+```
+
+Sube el archivo a almacenamiento privado con cifrado en reposo y tránsito, control de acceso
+restringido y retención definida (por ejemplo, copias diarias cortas y copias semanales/mensuales
+de mayor duración). No lo guardes en el repositorio, el contenedor ni una carpeta pública. La copia
+solo se considera válida después de comprobar su integridad y restaurarla periódicamente en una
+base aislada.
+
+Para probar la restauración, usa una base vacía y una URL de destino independiente:
+
+```powershell
+psql "$env:RESTORE_ADMIN_URL" -c "CREATE DATABASE dash_parking_restore_test;"
+pg_restore --exit-on-error --no-owner --dbname="$env:RESTORE_DATABASE_URL" "$backup"
+```
+
+Verifica consultas de negocio, login y disponibilidad en esa instancia; nunca restaures sobre
+producción para una prueba. Registra responsable, frecuencia, retención, ubicación, último
+resultado y RPO/RTO acordados. Los planes gratuitos pueden no incluir PITR ni retención suficiente;
+confirma las capacidades del plan activo y no confundas un dump manual con un backup automático.
+
 ## Opción A — con Docker Compose (automático)
 
 `docker compose up` crea `dash_parking_v2` y carga `dash_parking_complete.sql` mediante

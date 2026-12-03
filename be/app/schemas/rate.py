@@ -1,4 +1,5 @@
 """Schemas de tarifas (RF-007)."""
+
 from __future__ import annotations
 
 import uuid

@@ -1,4 +1,5 @@
 """Schemas del dashboard administrativo filtrable (RF-017)."""
+
 from __future__ import annotations
 
 from datetime import date

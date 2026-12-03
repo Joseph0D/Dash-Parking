@@ -2,6 +2,7 @@
 Router: spots.py
 Qué: Consulta pública de ocupación del parqueadero (RF-003).
 """
+
 from __future__ import annotations
 
 import uuid
@@ -22,9 +23,9 @@ router = APIRouter(prefix="/api/v1/parking", tags=["parking"])
 
 @router.get("/occupancy", response_model=OccupancySummary)
 def get_occupancy(db: Session = Depends(get_db)) -> OccupancySummary:
-    spots = db.execute(
-        select(ParkingSpot).where(ParkingSpot.parking_lot_id.is_(None))
-    ).scalars().all()
+    spots = (
+        db.execute(select(ParkingSpot).where(ParkingSpot.parking_lot_id.is_(None))).scalars().all()
+    )
     return _occupancy_summary(spots)
 
 
@@ -35,9 +36,11 @@ def get_lot_occupancy(
     db: Session = Depends(get_db),
 ) -> OccupancySummary:
     require_parking_lot_access(db, staff, parking_lot_id)
-    spots = db.execute(
-        select(ParkingSpot).where(ParkingSpot.parking_lot_id == parking_lot_id)
-    ).scalars().all()
+    spots = (
+        db.execute(select(ParkingSpot).where(ParkingSpot.parking_lot_id == parking_lot_id))
+        .scalars()
+        .all()
+    )
     return _occupancy_summary(spots)
 
 

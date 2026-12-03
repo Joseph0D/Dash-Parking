@@ -1,7 +1,9 @@
 """
 Router: payments.py
-Qué: Cobro de una sesión activa por efectivo (staff), virtual (cliente) o QR (RF-006, RF-014, RF-015).
+Qué: Cobro de una sesión por efectivo (staff), virtual (cliente) o QR.
+     Sustenta RF-006, RF-014 y RF-015.
 """
+
 from __future__ import annotations
 
 import uuid
@@ -51,13 +53,19 @@ def _get_owned_session(db: Session, session_id: uuid.UUID, current_user: User) -
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sesión no encontrada")
     if current_user.role == UserRole.CLIENT:
         if session.vehicle.owner_id != current_user.id:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sesión no encontrada")
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="Sesión no encontrada"
+            )
     elif current_user.role in {UserRole.ADMIN, UserRole.OPERATOR}:
         if session.spot.parking_lot_id is None:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Sesión no encontrada")
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="Sesión no encontrada"
+            )
         require_parking_lot_access(db, current_user, session.spot.parking_lot_id)
     else:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No tienes permisos para esta sesión")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="No tienes permisos para esta sesión"
+        )
     return session
 
 
@@ -72,10 +80,15 @@ def pay_virtual_endpoint(
     try:
         payment = pay_virtual(db, session)
     except (SessionNotActiveError, SessionAlreadyPaidError, NoActiveRateError) as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
 
     if payment.status == PaymentStatus.REJECTED:
-        raise HTTPException(status_code=status.HTTP_402_PAYMENT_REQUIRED, detail="El pago fue rechazado, intenta con otro método")
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail="El pago fue rechazado, intenta con otro método",
+        )
 
     return PaymentResponse.model_validate(payment)
 
@@ -96,12 +109,18 @@ def pay_cash_endpoint(
     try:
         payment = pay_with_cash(db, session)
     except (SessionNotActiveError, SessionAlreadyPaidError, NoActiveRateError) as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
     return PaymentResponse.model_validate(payment)
 
 
 @router.get("/qr/{session_id}", response_model=QRPassResponse)
-def get_qr_pass(session_id: uuid.UUID, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> QRPassResponse:
+def get_qr_pass(
+    session_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> QRPassResponse:
     """Genera el pase QR de una sesión activa (RF-015)."""
     session = _get_owned_session(db, session_id, current_user)
     token, image_base64 = generate_qr_pass(db, session)
@@ -154,7 +173,9 @@ def validate_vehicle_qr_endpoint(
 
 
 @router.post("/qr/{session_id}/charge", response_model=PaymentResponse)
-def charge_after_qr(session_id: uuid.UUID, staff: User = Depends(require_staff), db: Session = Depends(get_db)) -> PaymentResponse:
+def charge_after_qr(
+    session_id: uuid.UUID, staff: User = Depends(require_staff), db: Session = Depends(get_db)
+) -> PaymentResponse:
     """Cobra la sesión después de validar el QR (equivalente a efectivo/QR presencial)."""
     session = db.get(ParkingSession, session_id)
     if session is None:
@@ -165,5 +186,7 @@ def charge_after_qr(session_id: uuid.UUID, staff: User = Depends(require_staff),
     try:
         payment = pay_via_qr_session(db, session)
     except (SessionNotActiveError, SessionAlreadyPaidError, NoActiveRateError) as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
     return PaymentResponse.model_validate(payment)

@@ -4,7 +4,7 @@ RF-004, RF-005, RF-006, RF-014).
 """
 
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from app.models.enums import UserRole, VehicleType
 from app.models.reservation import Reservation
@@ -87,7 +87,7 @@ def test_unreserved_entry_cannot_take_a_spot_reserved_for_another_vehicle(client
     reserved_vehicle = _register_vehicle(client, client_headers, "ABC123").json()
     _register_vehicle(client, client_headers, "XYZ789")
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     db_session.add(
         Reservation(
             vehicle_id=uuid.UUID(reserved_vehicle["id"]),

@@ -1,4 +1,5 @@
 """Schemas para la gestión de parqueaderos por sus dueños."""
+
 from __future__ import annotations
 
 import uuid
@@ -28,18 +29,14 @@ class ParkingScheduleEntry(BaseModel):
     model_config = {"from_attributes": True}
 
     @model_validator(mode="after")
-    def validate_hours(self) -> "ParkingScheduleEntry":
+    def validate_hours(self) -> ParkingScheduleEntry:
         if self.is_closed:
             if self.is_24_hours or self.opens_at is not None or self.closes_at is not None:
                 raise ValueError("Un día cerrado no puede tener horario de apertura")
         elif self.is_24_hours:
             if self.opens_at is not None or self.closes_at is not None:
                 raise ValueError("Un día 24 horas no puede tener horas de apertura o cierre")
-        elif (
-            self.opens_at is None
-            or self.closes_at is None
-            or self.opens_at == self.closes_at
-        ):
+        elif self.opens_at is None or self.closes_at is None or self.opens_at == self.closes_at:
             raise ValueError("Configura horas distintas o marca el día como 24 horas")
         return self
 
@@ -48,7 +45,7 @@ class ScheduleUpdateRequest(BaseModel):
     schedules: list[ParkingScheduleEntry] = Field(..., min_length=7, max_length=7)
 
     @model_validator(mode="after")
-    def validate_days(self) -> "ScheduleUpdateRequest":
+    def validate_days(self) -> ScheduleUpdateRequest:
         if {entry.day_of_week for entry in self.schedules} != set(range(7)):
             raise ValueError("Configura exactamente un horario para cada día de la semana")
         return self
@@ -66,7 +63,7 @@ class InventoryUpdateRequest(BaseModel):
     inventory: list[InventoryItem] = Field(..., min_length=1, max_length=6)
 
     @model_validator(mode="after")
-    def validate_categories(self) -> "InventoryUpdateRequest":
+    def validate_categories(self) -> InventoryUpdateRequest:
         category_ids = [item.vehicle_category_id for item in self.inventory]
         if len(category_ids) != len(set(category_ids)):
             raise ValueError("No repitas tipos de vehículo")
@@ -87,7 +84,7 @@ class ParkingLotCreateRequest(ParkingLotFields):
     inventory: list[InventoryItem] = Field(..., min_length=1, max_length=6)
 
     @model_validator(mode="after")
-    def validate_configuration(self) -> "ParkingLotCreateRequest":
+    def validate_configuration(self) -> ParkingLotCreateRequest:
         if {entry.day_of_week for entry in self.schedules} != set(range(7)):
             raise ValueError("Configura exactamente un horario para cada día de la semana")
         category_ids = [item.vehicle_category_id for item in self.inventory]

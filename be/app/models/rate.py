@@ -4,6 +4,7 @@ Qué: Modelo ORM de la tarifa vigente por tipo de vehículo.
 Para qué: Sustento de RF-007 (administración de tarifas) y RF-005 (cálculo de cobro).
 Impacto: Fuente de verdad del valor cobrado — un error aquí afecta a todos los cobros (RN-009).
 """
+
 from __future__ import annotations
 
 import uuid

@@ -60,9 +60,10 @@ No se han creado cuentas, servicios ni despliegues. Antes de publicar, sigue est
 5. **Render ↔ Vercel:** en Render configura `CORS_ORIGINS` y `FRONTEND_BASE_URL` con el dominio
    HTTPS exacto de Vercel. En Vercel reemplaza `VITE_API_BASE_URL` por la URL HTTPS de Render y
    vuelve a desplegar.
-6. **Prueba antes de compartir:** abre `/health` en la URL de Render y valida registro, inicio de
-   sesión, recuperación de contraseña (incluido el correo real), mapa, consulta de disponibilidad
-   y flujo de reserva. Verifica también una ruta interna del frontend al recargar la página.
+6. **Prueba antes de compartir:** verifica `/health` y `/ready` en la URL de Render y valida
+   registro, inicio de sesión, recuperación de contraseña (incluida la recepción del correo),
+   mapa, consulta de disponibilidad y flujo de reserva. Verifica también una ruta interna del
+   frontend al recargar la página.
 
 Genera `JWT_SECRET` localmente y pégalo directamente en el panel, sin enviarlo por el chat. En
 PowerShell:
@@ -97,13 +98,23 @@ $rng.GetBytes($bytes)
 |---|---|
 | `VITE_API_BASE_URL` | URL HTTPS pública de la API de Render; se inyecta en el build de Vercel |
 
-## Verificación y operación
+## Verificación, monitoreo y respaldos
 
-- Render `/health` debe responder `{"status":"ok"}` y la URL del frontend debe cargar por HTTPS.
+- `/health` verifica que FastAPI responde; `/ready` ejecuta `SELECT 1` contra PostgreSQL y responde
+  `503` si la base no está disponible. Render usa `/ready` como health check.
+- Configura alertas en Render para caídas/reinicios y errores del servicio. Revisa los logs
+  estructurados para fallos de conexión y envíos de correo; no se registran tokens, claves ni
+  direcciones de usuarios.
+- Brevo acepta el mensaje por `POST https://api.brevo.com/v3/smtp/email`; una respuesta aceptada
+  no garantiza entrega. Verifica eventos de entrega/rebote, el remitente autenticado (SPF/DKIM) y
+  spam/promociones desde el panel de Brevo. Nunca compartas la API key para depurar.
 - La primera petición tras inactividad puede tardar por la suspensión del plan gratuito; vuelve a
   intentar y comprueba los logs del servicio si persiste.
 - Confirma en los logs que el runner completó las migraciones `000`, `004`–`008`. Si una migración falla,
   el contenedor no inicia; revisa el error antes de reintentar.
-- Exporta periódicamente la base fuera del proveedor y antes de cambios de esquema. No consideres
-  la copia de la base gratuita como un plan de recuperación garantizado.
+- Habilita en el proveedor de PostgreSQL la retención de backups/PITR que corresponda al plan y
+  exporta además una copia cifrada fuera del proveedor. El procedimiento, retención y restauración
+  de prueba están en [db/README.md](../db/README.md#respaldo-y-restauracion).
+- La demo gratuita no ofrece por sí sola un plan de recuperación garantizado. Define RPO/RTO y
+  prueba una restauración antes de aceptar datos reales.
 - Nunca publiques `DATABASE_URL`, `JWT_SECRET` ni `BREVO_API_KEY`; rota cualquier secreto expuesto.

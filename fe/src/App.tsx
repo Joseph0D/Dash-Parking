@@ -1,6 +1,7 @@
 /** App.tsx — enrutador principal de Dash Parking. */
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Navbar } from "./components/layout/Navbar";
+import { Footer } from "./components/layout/Footer";
 import { ProtectedRoute } from "./components/layout/ProtectedRoute";
 import { RolePanelLayout } from "./components/layout/RolePanelLayout";
 import { LandingPage } from "./pages/LandingPage";
@@ -22,18 +23,19 @@ function App() {
   const { user, loading } = useAuth();
   const location = useLocation();
 
-  if (loading) return <div className="page-loading">Cargando...</div>;
-
   const mustChangePassword =
     user?.must_change_password && location.pathname !== "/cambiar-contrasena";
 
   return (
-    <>
+    <div className="app-shell">
       <Navbar />
-      {mustChangePassword ? (
-        <Navigate to="/cambiar-contrasena" replace />
-      ) : (
-        <Routes>
+      <div className="app-content">
+        {loading ? (
+          <div className="page-loading">Cargando...</div>
+        ) : mustChangePassword ? (
+          <Navigate to="/cambiar-contrasena" replace />
+        ) : (
+          <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/ingreso" element={<LoginPage />} />
           <Route path="/cliente/*" element={<Navigate to="/cuenta" replace />} />
@@ -120,9 +122,11 @@ function App() {
             <Route index element={<OwnerDashboard />} />
             <Route path="administrators" element={<OwnerAdministratorsPanel />} />
           </Route>
-        </Routes>
-      )}
-    </>
+          </Routes>
+        )}
+      </div>
+      <Footer />
+    </div>
   );
 }
 

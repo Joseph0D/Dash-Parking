@@ -20,7 +20,7 @@ class ReservationCreateRequest(BaseModel):
     end_time: datetime
 
     @model_validator(mode="after")
-    def validate_time_window(self) -> "ReservationCreateRequest":
+    def validate_time_window(self) -> ReservationCreateRequest:
         start = self.start_time
         end = self.end_time
         if start.tzinfo is None:

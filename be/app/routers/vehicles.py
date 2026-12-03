@@ -2,6 +2,7 @@
 Router: vehicles.py
 Qué: Registro y consulta de los vehículos del cliente autenticado (RF-001, RF-010).
 """
+
 from __future__ import annotations
 
 import uuid
@@ -12,8 +13,12 @@ from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user
 from app.database import get_db
+from app.models.enums import ReservationStatus, SessionStatus, VehicleType
+from app.models.parking_session import ParkingSession
+from app.models.reservation import Reservation
 from app.models.user import User
 from app.models.vehicle import Vehicle, normalize_plate
+from app.models.vehicle_category import VehicleCategory
 from app.schemas.vehicle import (
     VehicleCreateRequest,
     VehicleQRPassResponse,
@@ -21,10 +26,6 @@ from app.schemas.vehicle import (
     VehicleUpdateRequest,
 )
 from app.services.qr_service import get_or_create_vehicle_qr
-from app.models.enums import ReservationStatus, SessionStatus, VehicleType
-from app.models.reservation import Reservation
-from app.models.parking_session import ParkingSession
-from app.models.vehicle_category import VehicleCategory
 
 router = APIRouter(prefix="/api/v1/vehicles", tags=["vehicles"])
 
@@ -54,7 +55,9 @@ def register_vehicle(
     if plate is not None:
         existing = db.execute(select(Vehicle).where(Vehicle.plate == plate)).scalar_one_or_none()
         if existing is not None:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Esa placa ya está registrada")
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT, detail="Esa placa ya está registrada"
+            )
 
     category = _vehicle_category(db, payload.vehicle_type)
     vehicle = Vehicle(
@@ -73,8 +76,12 @@ def register_vehicle(
 
 
 @router.get("/me", response_model=list[VehicleResponse])
-def my_vehicles(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> list[VehicleResponse]:
-    vehicles = db.execute(select(Vehicle).where(Vehicle.owner_id == current_user.id)).scalars().all()
+def my_vehicles(
+    current_user: User = Depends(get_current_user), db: Session = Depends(get_db)
+) -> list[VehicleResponse]:
+    vehicles = (
+        db.execute(select(Vehicle).where(Vehicle.owner_id == current_user.id)).scalars().all()
+    )
     return [VehicleResponse.model_validate(v) for v in vehicles]
 
 
@@ -113,7 +120,9 @@ def update_vehicle(
             select(Vehicle).where(Vehicle.plate == plate, Vehicle.id != vehicle.id)
         ).scalar_one_or_none()
         if existing is not None:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Esa placa ya está registrada")
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT, detail="Esa placa ya está registrada"
+            )
 
     vehicle.plate = plate
     vehicle.vehicle_type = payload.vehicle_type

@@ -1,5 +1,6 @@
 """Pruebas de reservas por parqueadero y rango horario."""
-from datetime import datetime, timedelta, timezone
+
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.exc import OperationalError
 
@@ -55,7 +56,7 @@ def seed_lot(db_session, *, configure_schedule=True):
             parking_lot=lot,
             vehicle_category=category,
             price_per_minute=10,
-            valid_from=datetime.now(timezone.utc).date(),
+            valid_from=datetime.now(UTC).date(),
         )
     )
     db_session.commit()
@@ -88,8 +89,8 @@ def test_create_reservation_success(client, db_session):
     lot = seed_lot(db_session)
     headers = auth_headers(client, "client@example.com")
     vehicle = create_vehicle(client, headers, "XYZ001")
-    start = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
-    end = (datetime.now(timezone.utc) + timedelta(hours=3)).isoformat()
+    start = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
+    end = (datetime.now(UTC) + timedelta(hours=3)).isoformat()
     resp = client.post(
         "/api/v1/reservations",
         json={
@@ -114,7 +115,7 @@ def test_overlapping_reservation_is_rejected(client, db_session):
     v1 = create_vehicle(client, headers, "XYZ001")
     v2 = create_vehicle(client, headers, "XYZ002")
 
-    start = datetime.now(timezone.utc) + timedelta(hours=1)
+    start = datetime.now(UTC) + timedelta(hours=1)
     end = start + timedelta(hours=2)
     first = client.post(
         "/api/v1/reservations",
@@ -143,7 +144,7 @@ def test_database_deadlock_returns_reservation_conflict(client, db_session, monk
     lot = seed_lot(db_session)
     headers = auth_headers(client, "deadlock-client@example.com")
     vehicle = create_vehicle(client, headers, "DLOCK1")
-    start = datetime.now(timezone.utc) + timedelta(hours=1)
+    start = datetime.now(UTC) + timedelta(hours=1)
 
     class PostgresDeadlock(Exception):
         sqlstate = "40P01"
@@ -178,7 +179,7 @@ def test_reservation_can_target_a_selected_spot(client, db_session):
     db_session.commit()
     headers = auth_headers(client, "selected-spot@example.com")
     vehicle = create_vehicle(client, headers, "SEL001")
-    start = datetime.now(timezone.utc) + timedelta(hours=1)
+    start = datetime.now(UTC) + timedelta(hours=1)
     end = start + timedelta(hours=1)
 
     response = client.post(
@@ -210,7 +211,7 @@ def test_selected_spot_conflict_does_not_assign_a_different_spot(client, db_sess
     headers = auth_headers(client, "selected-conflict@example.com")
     first_vehicle = create_vehicle(client, headers, "SEL002")
     second_vehicle = create_vehicle(client, headers, "SEL003")
-    start = datetime.now(timezone.utc) + timedelta(hours=1)
+    start = datetime.now(UTC) + timedelta(hours=1)
     end = start + timedelta(hours=1)
 
     first = client.post(
@@ -234,7 +235,7 @@ def test_availability_is_reserved_only_for_the_matching_window(client, db_sessio
     lot = seed_lot(db_session)
     headers = auth_headers(client, "client@example.com")
     vehicle = create_vehicle(client, headers, "XYZ001")
-    start = datetime.now(timezone.utc) + timedelta(hours=2)
+    start = datetime.now(UTC) + timedelta(hours=2)
     end = start + timedelta(hours=1)
 
     created = client.post(
@@ -271,7 +272,7 @@ def test_adjacent_and_different_day_reservations_are_allowed(client, db_session)
     headers = auth_headers(client, "client@example.com")
     first_vehicle = create_vehicle(client, headers, "XYZ001")
     second_vehicle = create_vehicle(client, headers, "XYZ002")
-    start = datetime.now(timezone.utc) + timedelta(hours=1)
+    start = datetime.now(UTC) + timedelta(hours=1)
 
     first = client.post(
         "/api/v1/reservations",
@@ -308,7 +309,7 @@ def test_cancel_reservation_frees_spot(client, db_session):
 
     vehicle = create_vehicle(client, headers, "XYZ001")
     second_vehicle = create_vehicle(client, headers, "XYZ002")
-    start = datetime.now(timezone.utc) + timedelta(hours=1)
+    start = datetime.now(UTC) + timedelta(hours=1)
     reservation = client.post(
         "/api/v1/reservations",
         json=reservation_payload(lot.id, vehicle["id"], start, start + timedelta(hours=2)),
@@ -331,7 +332,7 @@ def test_unconfigured_schedule_blocks_reservations(client, db_session):
     lot = seed_lot(db_session, configure_schedule=False)
     headers = auth_headers(client, "client@example.com")
     vehicle = create_vehicle(client, headers, "XYZ001")
-    start = datetime.now(timezone.utc) + timedelta(hours=1)
+    start = datetime.now(UTC) + timedelta(hours=1)
 
     response = client.post(
         "/api/v1/reservations",

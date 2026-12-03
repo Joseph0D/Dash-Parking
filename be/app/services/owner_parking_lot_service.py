@@ -1,8 +1,9 @@
 """Reglas de propiedad y mantenimiento de los parqueaderos administrados por un dueño."""
+
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 
 from sqlalchemy import func, or_, select
@@ -31,10 +32,10 @@ from app.schemas.owner_parking_lot import (
     InventoryItem,
     OwnerParkingLotDashboardResponse,
     OwnerParkingLotDetailResponse,
-    ParkingReservationSummary,
     ParkingInventoryResponse,
     ParkingLotCreateRequest,
     ParkingLotUpdateRequest,
+    ParkingReservationSummary,
     ParkingScheduleResponse,
     ScheduleUpdateRequest,
     VehicleTypeCount,
@@ -78,12 +79,16 @@ def _validate_categories(
     db: Session, inventory: list[InventoryItem]
 ) -> dict[uuid.UUID, VehicleCategory]:
     ids = {item.vehicle_category_id for item in inventory}
-    categories = db.execute(
-        select(VehicleCategory).where(
-            VehicleCategory.id.in_(ids),
-            VehicleCategory.is_active.is_(True),
+    categories = (
+        db.execute(
+            select(VehicleCategory).where(
+                VehicleCategory.id.in_(ids),
+                VehicleCategory.is_active.is_(True),
+            )
         )
-    ).scalars().all()
+        .scalars()
+        .all()
+    )
     result = {category.id: category for category in categories}
     if len(result) != len(ids):
         raise InvalidInventoryCategoryError("Uno o más tipos de vehículo no están disponibles")
@@ -125,8 +130,8 @@ def _today_colombia() -> date:
 
 def _as_utc(value: datetime) -> datetime:
     if value.tzinfo is None:
-        return value.replace(tzinfo=timezone.utc)
-    return value.astimezone(timezone.utc)
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
 
 
 def _upsert_rate(
@@ -248,14 +253,14 @@ def create_parking_lot(
     return get_parking_lot_detail(db, owner.id, lot.id)
 
 
-def list_parking_lots(
-    db: Session, owner_id: uuid.UUID
-) -> list[OwnerParkingLotDetailResponse]:
-    lots = db.execute(
-        select(ParkingLot)
-        .where(ParkingLot.owner_id == owner_id)
-        .order_by(ParkingLot.name)
-    ).scalars().all()
+def list_parking_lots(db: Session, owner_id: uuid.UUID) -> list[OwnerParkingLotDetailResponse]:
+    lots = (
+        db.execute(
+            select(ParkingLot).where(ParkingLot.owner_id == owner_id).order_by(ParkingLot.name)
+        )
+        .scalars()
+        .all()
+    )
     return [get_parking_lot_detail(db, owner_id, lot.id) for lot in lots]
 
 
@@ -263,17 +268,25 @@ def get_parking_lot_detail(
     db: Session, owner_id: uuid.UUID, lot_id: uuid.UUID
 ) -> OwnerParkingLotDetailResponse:
     lot = _owned_lot(db, owner_id, lot_id)
-    schedules = db.execute(
-        select(ParkingLotSchedule)
-        .where(ParkingLotSchedule.parking_lot_id == lot.id)
-        .order_by(ParkingLotSchedule.day_of_week)
-    ).scalars().all()
-    zones = db.execute(
-        select(ParkingZone)
-        .options(selectinload(ParkingZone.vehicle_category))
-        .where(ParkingZone.parking_lot_id == lot.id)
-        .order_by(ParkingZone.name)
-    ).scalars().all()
+    schedules = (
+        db.execute(
+            select(ParkingLotSchedule)
+            .where(ParkingLotSchedule.parking_lot_id == lot.id)
+            .order_by(ParkingLotSchedule.day_of_week)
+        )
+        .scalars()
+        .all()
+    )
+    zones = (
+        db.execute(
+            select(ParkingZone)
+            .options(selectinload(ParkingZone.vehicle_category))
+            .where(ParkingZone.parking_lot_id == lot.id)
+            .order_by(ParkingZone.name)
+        )
+        .scalars()
+        .all()
+    )
 
     inventory_by_category: dict[uuid.UUID, tuple[VehicleCategory, int]] = {}
     for zone in zones:
@@ -284,9 +297,7 @@ def get_parking_lot_detail(
                 ParkingSpot.is_active.is_(True),
             )
         ).scalar_one()
-        previous_category, previous_count = inventory_by_category.get(
-            category.id, (category, 0)
-        )
+        previous_category, previous_count = inventory_by_category.get(category.id, (category, 0))
         inventory_by_category[category.id] = (previous_category, previous_count + count)
 
     today = _today_colombia()
@@ -386,7 +397,7 @@ def update_schedule(
 
     try:
         db.flush()
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         future_reservations = db.execute(
             select(Reservation).where(
                 Reservation.parking_lot_id == lot.id,
@@ -404,7 +415,8 @@ def update_schedule(
                 )
             except (ScheduleNotConfiguredError, OutsideOperatingHoursError) as exc:
                 raise ScheduleChangeConflictError(
-                    "No puedes reducir el horario porque dejaría una reserva confirmada fuera de atención"
+                    "No puedes reducir el horario porque dejaría una reserva confirmada "
+                    "fuera de atención"
                 ) from exc
         db.commit()
     except ScheduleChangeConflictError:
@@ -425,7 +437,7 @@ def update_inventory(
     lot = _owned_lot(db, owner_id, lot_id)
     categories = _validate_categories(db, inventory)
     today = _today_colombia()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     try:
         existing_codes = set(
             db.execute(
@@ -434,12 +446,16 @@ def update_inventory(
         )
         for item in inventory:
             category = categories[item.vehicle_category_id]
-            zone = db.execute(
-                select(ParkingZone).where(
-                    ParkingZone.parking_lot_id == lot.id,
-                    ParkingZone.vehicle_category_id == category.id,
+            zone = (
+                db.execute(
+                    select(ParkingZone).where(
+                        ParkingZone.parking_lot_id == lot.id,
+                        ParkingZone.vehicle_category_id == category.id,
+                    )
                 )
-            ).scalars().first()
+                .scalars()
+                .first()
+            )
             if zone is None:
                 zone = ParkingZone(
                     parking_lot_id=lot.id,
@@ -465,15 +481,19 @@ def update_inventory(
                 _upsert_rate(db, lot.id, category.id, item, today)
                 continue
 
-            active_spots = db.execute(
-                select(ParkingSpot)
-                .where(
-                    ParkingSpot.parking_zone_id == zone.id,
-                    ParkingSpot.is_active.is_(True),
+            active_spots = (
+                db.execute(
+                    select(ParkingSpot)
+                    .where(
+                        ParkingSpot.parking_zone_id == zone.id,
+                        ParkingSpot.is_active.is_(True),
+                    )
+                    .order_by(ParkingSpot.code)
+                    .with_for_update()
                 )
-                .order_by(ParkingSpot.code)
-                .with_for_update()
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
             delta = item.space_count - len(active_spots)
             if delta < 0:
                 inactive_reservations = set(
@@ -496,26 +516,29 @@ def update_inventory(
                 removable = [
                     spot
                     for spot in reversed(active_spots)
-                    if spot.id not in inactive_reservations
-                    and spot.id not in active_sessions
+                    if spot.id not in inactive_reservations and spot.id not in active_sessions
                 ]
                 if len(removable) < -delta:
                     raise InventoryConflictError(
                         "No puedes retirar espacios que tengan reservas o vehículos dentro"
                     )
-                for spot in removable[: -delta]:
+                for spot in removable[:-delta]:
                     spot.is_active = False
                     spot.status = SpotStatus.AVAILABLE
             elif delta > 0:
-                inactive_spots = db.execute(
-                    select(ParkingSpot)
-                    .where(
-                        ParkingSpot.parking_zone_id == zone.id,
-                        ParkingSpot.is_active.is_(False),
+                inactive_spots = (
+                    db.execute(
+                        select(ParkingSpot)
+                        .where(
+                            ParkingSpot.parking_zone_id == zone.id,
+                            ParkingSpot.is_active.is_(False),
+                        )
+                        .order_by(ParkingSpot.code)
+                        .with_for_update()
                     )
-                    .order_by(ParkingSpot.code)
-                    .with_for_update()
-                ).scalars().all()
+                    .scalars()
+                    .all()
+                )
                 reactivated = inactive_spots[:delta]
                 for spot in reactivated:
                     spot.is_active = True
@@ -562,16 +585,14 @@ def get_dashboard(
     lot = _owned_lot(db, owner_id, lot_id)
     local_start = datetime.combine(report_date, time.min, tzinfo=COLOMBIA_TZ)
     local_end = local_start + timedelta(days=1)
-    start_utc = local_start.astimezone(timezone.utc)
-    end_utc = local_end.astimezone(timezone.utc)
+    start_utc = local_start.astimezone(UTC)
+    end_utc = local_end.astimezone(UTC)
 
     reservation_rows = db.execute(
         select(Reservation.vehicle_type, func.count(Reservation.id))
         .where(
             Reservation.parking_lot_id == lot.id,
-            Reservation.status.in_(
-                [ReservationStatus.CONFIRMED, ReservationStatus.COMPLETED]
-            ),
+            Reservation.status.in_([ReservationStatus.CONFIRMED, ReservationStatus.COMPLETED]),
             Reservation.start_time < end_utc,
             Reservation.end_time > start_utc,
         )
@@ -583,9 +604,7 @@ def get_dashboard(
         .join(ParkingSpot, ParkingSpot.id == Reservation.spot_id)
         .where(
             Reservation.parking_lot_id == lot.id,
-            Reservation.status.in_(
-                [ReservationStatus.CONFIRMED, ReservationStatus.COMPLETED]
-            ),
+            Reservation.status.in_([ReservationStatus.CONFIRMED, ReservationStatus.COMPLETED]),
             Reservation.start_time < end_utc,
             Reservation.end_time > start_utc,
         )

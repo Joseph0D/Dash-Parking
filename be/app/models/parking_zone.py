@@ -1,13 +1,20 @@
 """Zona física de un parqueadero, asociada a un tipo de vehículo."""
+
 from __future__ import annotations
 
 import uuid
+from typing import TYPE_CHECKING
 
 from sqlalchemy import CheckConstraint, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
 from app.models.guid import GUID
+
+if TYPE_CHECKING:
+    from app.models.parking_lot import ParkingLot
+    from app.models.parking_spot import ParkingSpot
+    from app.models.vehicle_category import VehicleCategory
 
 
 class ParkingZone(Base):
@@ -28,8 +35,8 @@ class ParkingZone(Base):
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     capacity: Mapped[int] = mapped_column(Integer, nullable=False)
 
-    parking_lot: Mapped["ParkingLot"] = relationship(back_populates="zones")  # noqa: F821
-    vehicle_category: Mapped["VehicleCategory"] = relationship()  # noqa: F821
-    spots: Mapped[list["ParkingSpot"]] = relationship(
+    parking_lot: Mapped[ParkingLot] = relationship(back_populates="zones")
+    vehicle_category: Mapped[VehicleCategory] = relationship()
+    spots: Mapped[list[ParkingSpot]] = relationship(
         back_populates="parking_zone", foreign_keys="ParkingSpot.parking_zone_id"
-    )  # noqa: F821
+    )

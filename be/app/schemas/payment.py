@@ -1,4 +1,5 @@
 """Schemas de pagos: virtual y QR (RF-006, RF-014, RF-015)."""
+
 from __future__ import annotations
 
 import uuid

@@ -109,9 +109,7 @@ def seed_spots(db: Session) -> None:
 
 def run() -> None:
     if settings.app_env.casefold() == "production":
-        raise RuntimeError(
-            "El seed de datos de ejemplo está deshabilitado en producción"
-        )
+        raise RuntimeError("El seed de datos de ejemplo está deshabilitado en producción")
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:

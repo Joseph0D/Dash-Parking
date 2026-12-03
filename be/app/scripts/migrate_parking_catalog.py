@@ -1,4 +1,5 @@
 """Copia el catálogo de dash_parking_v2 a los modelos UUID sin modificar el origen."""
+
 from __future__ import annotations
 
 import argparse
@@ -18,7 +19,6 @@ from app.models.parking_rate import ParkingRate
 from app.models.parking_space_type import ParkingSpaceType
 from app.models.parking_spot import ParkingSpot
 from app.models.parking_zone import ParkingZone
-from app.models.user import User
 from app.models.vehicle import Vehicle
 from app.models.vehicle_category import VehicleCategory
 from app.parking_database import parking_engine
@@ -36,6 +36,7 @@ _VEHICLE_TYPES: dict[str, tuple[str, VehicleType]] = {
     "camion": ("truck", VehicleType.TRUCK),
     "truck": ("truck", VehicleType.TRUCK),
 }
+
 
 def _normalized_name(name: str) -> str:
     decomposed = unicodedata.normalize("NFKD", name.casefold())
@@ -79,8 +80,16 @@ def _require_schema(source: Engine, target: Engine) -> None:
             "numero_de_espacio",
             "estado",
         },
-        "tarifa": {"id_tarifa", "id_tipo_vehiculo", "id_estacionamiento", "valor_minuto",
-                   "valor_dia", "valor_mensualidad", "fecha_vigencia_inicio", "fecha_vigencia_fin"},
+        "tarifa": {
+            "id_tarifa",
+            "id_tipo_vehiculo",
+            "id_estacionamiento",
+            "valor_minuto",
+            "valor_dia",
+            "valor_mensualidad",
+            "fecha_vigencia_inicio",
+            "fecha_vigencia_fin",
+        },
     }
     for table, expected_columns in required_source.items():
         if not source_inspector.has_table(table):
@@ -100,7 +109,11 @@ def _require_schema(source: Engine, target: Engine) -> None:
         "parking_space_types": {"legacy_id", "code"},
         "parking_zones": {"legacy_id", "parking_lot_id", "vehicle_category_id"},
         "parking_spots": {
-            "legacy_id", "parking_lot_id", "parking_zone_id", "vehicle_category_id", "space_type_id"
+            "legacy_id",
+            "parking_lot_id",
+            "parking_zone_id",
+            "vehicle_category_id",
+            "space_type_id",
         },
         "parking_rates": {"legacy_id", "parking_lot_id", "vehicle_category_id"},
     }
@@ -204,8 +217,7 @@ def _import_catalog(db: Session, catalog: dict[str, list[dict[str, Any]]]) -> Co
     space_types: dict[int, ParkingSpaceType] = {}
     zones: dict[int, ParkingZone] = {}
     vehicle_types_by_legacy = {
-        row["legacy_id"]: _vehicle_type(row["name"])[1]
-        for row in catalog["vehicle_categories"]
+        row["legacy_id"]: _vehicle_type(row["name"])[1] for row in catalog["vehicle_categories"]
     }
     zone_categories_by_legacy = {
         row["legacy_id"]: row["vehicle_category_id"] for row in catalog["zones"]
@@ -250,9 +262,12 @@ def _import_catalog(db: Session, catalog: dict[str, list[dict[str, Any]]]) -> Co
     for row in catalog["lots"]:
         lot = _by_legacy_id(db, ParkingLot, row["legacy_id"])
         if lot is None:
-            if db.execute(
-                select(ParkingLot).where(ParkingLot.identification == row["identification"])
-            ).scalar_one_or_none() is not None:
+            if (
+                db.execute(
+                    select(ParkingLot).where(ParkingLot.identification == row["identification"])
+                ).scalar_one_or_none()
+                is not None
+            ):
                 raise ValueError(
                     f"La identificación heredada {row['identification']!r} ya pertenece "
                     "a un parqueadero UUID distinto"
@@ -349,8 +364,7 @@ def _import_catalog(db: Session, catalog: dict[str, list[dict[str, Any]]]) -> Co
     db.flush()
 
     categories_by_code = {
-        category.code: category
-        for category in db.execute(select(VehicleCategory)).scalars()
+        category.code: category for category in db.execute(select(VehicleCategory)).scalars()
     }
     unlinked_vehicles = db.execute(
         select(Vehicle).where(Vehicle.vehicle_category_id.is_(None))
@@ -391,14 +405,11 @@ def migrate_catalog(source: Engine, target: Engine, apply: bool) -> Counter[str]
             transaction.rollback()
 
     action = "importados" if apply else "se importarían"
-    result = (
-        ", ".join(f"{key}={value}" for key, value in sorted(imported.items())) or "ninguno"
-    )
+    result = ", ".join(f"{key}={value}" for key, value in sorted(imported.items())) or "ninguno"
     print(f"Registros {action}: {result}")
     if not apply:
         print(
-            "Simulación completada; usa --apply para guardar. "
-            "dash_parking_v2 permanece intacta."
+            "Simulación completada; usa --apply para guardar. " "dash_parking_v2 permanece intacta."
         )
     return imported
 

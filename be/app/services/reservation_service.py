@@ -8,7 +8,7 @@ Impacto: Si falla, dos clientes podrían reservar el mismo espacio en el mismo r
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import or_, select
 from sqlalchemy.exc import DBAPIError
@@ -19,8 +19,8 @@ from app.models.parking_lot import ParkingLot
 from app.models.parking_session import ParkingSession
 from app.models.parking_spot import ParkingSpot
 from app.models.reservation import Reservation
-from app.models.vehicle_category import VehicleCategory
 from app.models.vehicle import Vehicle
+from app.models.vehicle_category import VehicleCategory
 from app.services.availability_service import (
     COLOMBIA_TZ,
     OutsideOperatingHoursError,
@@ -58,16 +58,14 @@ def create_reservation(
     else:
         end_time = end_time.astimezone(COLOMBIA_TZ)
 
-    now = datetime.now(timezone.utc)
-    if start_time.astimezone(timezone.utc) < now:
+    now = datetime.now(UTC)
+    if start_time.astimezone(UTC) < now:
         raise ReservationInThePastError("La fecha/hora de la reserva debe ser futura")
     if end_time <= start_time:
-        raise ReservationInThePastError(
-            "La hora de fin debe ser posterior a la hora de inicio"
-        )
+        raise ReservationInThePastError("La hora de fin debe ser posterior a la hora de inicio")
 
-    start_utc = start_time.astimezone(timezone.utc)
-    end_utc = end_time.astimezone(timezone.utc)
+    start_utc = start_time.astimezone(UTC)
+    end_utc = end_time.astimezone(UTC)
     if not parking_lot.is_active:
         raise NoAvailableSpotForReservationError("El parqueadero no está activo")
     if vehicle.vehicle_category_id is None:
@@ -102,9 +100,7 @@ def create_reservation(
             ParkingSession.vehicle_id == vehicle.id,
             ParkingSession.status == SessionStatus.ACTIVE,
             ParkingSession.entry_time < end_utc,
-            or_(
-                ParkingSession.exit_time.is_(None), ParkingSession.exit_time > start_utc
-            ),
+            or_(ParkingSession.exit_time.is_(None), ParkingSession.exit_time > start_utc),
         )
     ).first()
     if active_session is not None:
@@ -119,9 +115,7 @@ def create_reservation(
     )
     if requested_spot_id is not None:
         candidate_query = candidate_query.where(ParkingSpot.id == requested_spot_id)
-    candidate_ids = (
-        db.execute(candidate_query.order_by(ParkingSpot.code)).scalars().all()
-    )
+    candidate_ids = db.execute(candidate_query.order_by(ParkingSpot.code)).scalars().all()
     for spot_id in candidate_ids:
         spot = db.execute(
             select(ParkingSpot)
@@ -170,9 +164,7 @@ def create_reservation(
         except DBAPIError as exc:
             db.rollback()
             original = exc.orig
-            sqlstate = getattr(original, "sqlstate", None) or getattr(
-                original, "pgcode", None
-            )
+            sqlstate = getattr(original, "sqlstate", None) or getattr(original, "pgcode", None)
             if sqlstate in {"23P01", "40P01"}:
                 raise NoAvailableSpotForReservationError(
                     "El espacio o el vehículo ya tiene una reserva que se cruza con ese horario"
@@ -187,7 +179,7 @@ def create_reservation(
 
 
 def cancel_reservation(db: Session, reservation: Reservation) -> Reservation:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     locked_reservation = db.execute(
         select(Reservation)
         .where(Reservation.id == reservation.id)
@@ -196,7 +188,7 @@ def cancel_reservation(db: Session, reservation: Reservation) -> Reservation:
     ).scalar_one()
     start_time = locked_reservation.start_time
     if start_time.tzinfo is None:
-        start_time = start_time.replace(tzinfo=timezone.utc)
+        start_time = start_time.replace(tzinfo=UTC)
     if locked_reservation.status != ReservationStatus.CONFIRMED:
         raise ReservationCannotBeCancelledError("La reserva ya no está activa")
     if now >= start_time:

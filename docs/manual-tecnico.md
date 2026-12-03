@@ -20,8 +20,9 @@ Dash Parking es una aplicación web con frontend de una sola página y API REST:
 | Despliegue preparado | Render para la API, Neon para PostgreSQL y Vercel para el frontend |
 
 El backend expone documentación OpenAPI en `/docs` y `/openapi.json`. `/health` devuelve
-`{"status":"ok"}` para comprobar que el proceso HTTP responde; no verifica por sí solo la conexión
-a PostgreSQL, el correo ni la disponibilidad de los servicios externos.
+`{"status":"ok"}` para comprobar que el proceso HTTP responde; `/ready` consulta PostgreSQL y
+devuelve `503` si la base no responde. Ninguno verifica la entrega final del correo ni la
+disponibilidad de servicios externos.
 
 ## 2. Arquitectura y estructura
 
@@ -227,9 +228,29 @@ El proveedor se selecciona con `EMAIL_PROVIDER`. Brevo se invoca mediante HTTPS;
 para entornos compatibles. El restablecimiento usa un token aleatorio de un solo uso, almacena su
 SHA-256, expira a los 30 minutos y limita solicitudes por correo e IP. La respuesta del endpoint
 no revela si una cuenta existe. Si falta la configuración requerida, el endpoint devuelve HTTP
-`503`; si Brevo o SMTP falla durante el envío, el error se registra sin imprimir la clave.
+`503`; si Brevo o SMTP falla al aceptar el envío, el error se registra sin imprimir la clave.
 
-## 11. Semillas y datos de demostración
+En Render, `EMAIL_PROVIDER=brevo` utiliza la API transaccional
+`POST https://api.brevo.com/v3/smtp/email`, con `BREVO_API_KEY`, `EMAIL_FROM_EMAIL` (remitente
+verificado) y `EMAIL_FROM_NAME`. El mensaje incluye versión HTML y texto alternativo; el enlace
+apunta a `FRONTEND_BASE_URL/restablecer-contrasena?token=...`. `202 Accepted` del endpoint de la
+aplicación significa que la solicitud fue aceptada para procesamiento; una respuesta 2xx de Brevo
+significa que la API aceptó el mensaje, no que llegó a la bandeja. Para diagnosticar ausencia de
+correo, verifica los logs de aceptación/error, el panel de eventos de Brevo, SPF/DKIM, el remitente
+y las carpetas de spam/promociones. Nunca pegues la API key ni el token en logs, tickets o chats.
+
+## 11. Mapas y geocodificación
+
+Leaflet y React Leaflet dibujan las capas de OpenStreetMap. La búsqueda de direcciones intenta
+Photon (`https://photon.komoot.io/api/`) y recurre a Nominatim
+(`https://nominatim.openstreetmap.org/search`) si Photon no encuentra resultados o no responde.
+Al seleccionar o arrastrar el marcador, se hace geocodificación inversa para actualizar el texto de
+dirección junto con latitud/longitud. Si ambos servicios fallan, se conservan las coordenadas y se
+puede corregir la dirección manualmente. Photon/Nominatim son servicios públicos sin SLA ni
+garantía de cobertura; para operación comercial se recomienda contratar un proveedor con SLA y
+configurar su clave solo en el backend.
+
+## 12. Semillas y datos de demostración
 
 Los datos de ejemplo pertenecen al desarrollo local. `docker-compose.yml` invoca los scripts de
 seed para facilitar pruebas; `seed.py` bloquea su uso cuando `APP_ENV=production`. La imagen
@@ -241,7 +262,7 @@ despliegue y no las guardes en Git. Retira `PLATFORM_OWNER_PASSWORD` del entorno
 bootstrap confirmado. No usar las cuentas o datos de demostración como identidad real ni
 habilitarlos en un servicio público.
 
-## 12. Pruebas y calidad
+## 13. Pruebas y calidad
 
 Backend, desde `be/`:
 
@@ -263,11 +284,12 @@ npm run lint
 npm run build
 ```
 
-## 13. Límites operativos conocidos
+## 14. Límites operativos conocidos
 
 - Los pagos virtuales y QR están simulados; no hay una pasarela bancaria real integrada.
 - Render Free puede suspender el proceso tras inactividad y la primera petición puede tardar.
-- `/health` verifica el proceso HTTP, no la base de datos, Brevo ni la pasarela de pago.
+- `/health` verifica el proceso HTTP; `/ready` consulta PostgreSQL. Ninguno confirma la entrega
+  final del correo ni la disponibilidad de la pasarela de pago.
 - Las capas UUID y heredada mantienen bases, formatos de ID y tokens distintos. Antes de retirar
   las rutas heredadas, migrar sus consumidores y confirmar que no existan integraciones externas.
 - Para producción real se necesitan respaldo/retención, monitoreo y un plan de restauración probado;

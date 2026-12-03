@@ -1,4 +1,5 @@
 """Catálogo de características físicas de un espacio de parqueo."""
+
 from __future__ import annotations
 
 import uuid

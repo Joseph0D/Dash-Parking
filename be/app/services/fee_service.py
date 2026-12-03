@@ -5,22 +5,23 @@ Para qué: Sustento de RF-005. Centraliza la fórmula de cobro en un único luga
 Impacto: Es el cálculo con mayor impacto económico directo del sistema — un error aquí
          afecta a todos los cobros.
 """
+
 from __future__ import annotations
 
 import math
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import ROUND_HALF_UP, Decimal
 
 
 def _as_utc(value: datetime) -> datetime:
     if value.utcoffset() is None:
-        return value.replace(tzinfo=timezone.utc)
-    return value.astimezone(timezone.utc)
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
 
 
 def elapsed_seconds(entry_time: datetime, reference_time: datetime | None = None) -> int:
     """Segundos transcurridos desde el ingreso hasta `reference_time` (o ahora)."""
-    now = _as_utc(reference_time) if reference_time is not None else datetime.now(timezone.utc)
+    now = _as_utc(reference_time) if reference_time is not None else datetime.now(UTC)
     return max(0, int((now - _as_utc(entry_time)).total_seconds()))
 
 
@@ -37,7 +38,9 @@ def billed_hours(seconds: int) -> int:
     return max(1, math.ceil(seconds / 3600))
 
 
-def calculate_amount(entry_time: datetime, price_per_hour: Decimal, reference_time: datetime | None = None) -> Decimal:
+def calculate_amount(
+    entry_time: datetime, price_per_hour: Decimal, reference_time: datetime | None = None
+) -> Decimal:
     """Calcula el valor a pagar: horas cobradas × tarifa vigente (RF-005, RF-007)."""
     seconds = elapsed_seconds(entry_time, reference_time)
     hours = billed_hours(seconds)

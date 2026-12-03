@@ -4,6 +4,7 @@ Qué: Modelo ORM de una sesión de parqueo (desde el ingreso hasta la salida pag
 Para qué: Sustento de RF-001, RF-004 y RF-005 — es la entidad central del flujo operativo.
 Impacto: Si falla, se pierde la trazabilidad completa entre ingreso, salida, tiempo y cobro.
 """
+
 from __future__ import annotations
 
 import uuid
@@ -22,7 +23,9 @@ class ParkingSession(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(GUID(), primary_key=True, default=uuid.uuid4)
     vehicle_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("vehicles.id"), nullable=False)
-    spot_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("parking_spots.id"), nullable=False)
+    spot_id: Mapped[uuid.UUID] = mapped_column(
+        GUID(), ForeignKey("parking_spots.id"), nullable=False
+    )
     reservation_id: Mapped[uuid.UUID | None] = mapped_column(
         GUID(), ForeignKey("reservations.id"), nullable=True
     )
@@ -34,6 +37,6 @@ class ParkingSession(Base):
     )
     amount: Mapped[float | None] = mapped_column(Numeric(10, 2), nullable=True)
 
-    vehicle: Mapped["Vehicle"] = relationship()  # noqa: F821
-    spot: Mapped["ParkingSpot"] = relationship()  # noqa: F821
-    payments: Mapped[list["Payment"]] = relationship(back_populates="session")  # noqa: F821
+    vehicle: Mapped[Vehicle] = relationship()  # noqa: F821
+    spot: Mapped[ParkingSpot] = relationship()  # noqa: F821
+    payments: Mapped[list[Payment]] = relationship(back_populates="session")  # noqa: F821

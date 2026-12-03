@@ -1,4 +1,5 @@
 """Schemas de vehículos (RF-001, RF-010)."""
+
 from __future__ import annotations
 
 import uuid
@@ -17,7 +18,7 @@ class VehicleCreateRequest(BaseModel):
     color: str | None = Field(default=None, max_length=60)
 
     @model_validator(mode="after")
-    def validate_plate_and_required_fields(self) -> "VehicleCreateRequest":
+    def validate_plate_and_required_fields(self) -> VehicleCreateRequest:
         if self.vehicle_type not in {VehicleType.BICYCLE, VehicleType.SCOOTER}:
             if not self.plate:
                 raise ValueError("La placa es obligatoria para este tipo de vehículo")

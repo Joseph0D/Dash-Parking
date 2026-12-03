@@ -89,12 +89,8 @@ def test_platform_owner_can_list_owners_and_all_parking_lots(client, db_session)
     owner_headers = _login(client, owner.email)
     lot = _create_lot(client, db_session, owner_headers, "NIT-101")
 
-    owners_response = client.get(
-        "/api/v1/platform/owners", headers=platform_headers
-    )
-    lots_response = client.get(
-        "/api/v1/platform/parking-lots", headers=platform_headers
-    )
+    owners_response = client.get("/api/v1/platform/owners", headers=platform_headers)
+    lots_response = client.get("/api/v1/platform/parking-lots", headers=platform_headers)
 
     assert owners_response.status_code == 200
     assert owners_response.json() == [
@@ -166,17 +162,11 @@ def test_platform_owner_can_list_only_registered_clients(client, db_session):
     assert isinstance(listed_client["created_at"], str)
     assert "password_hash" not in listed_client
     assert client.get("/api/v1/platform/clients").status_code == 401
-    assert client.get(
-        "/api/v1/platform/clients", headers=owner_headers
-    ).status_code == 403
-    assert client.get(
-        "/api/v1/platform/clients", headers=client_headers
-    ).status_code == 403
+    assert client.get("/api/v1/platform/clients", headers=owner_headers).status_code == 403
+    assert client.get("/api/v1/platform/clients", headers=client_headers).status_code == 403
 
 
-def test_platform_owner_can_update_deactivate_and_reactivate_client(
-    client, db_session
-):
+def test_platform_owner_can_update_deactivate_and_reactivate_client(client, db_session):
     _, platform_headers = _platform_headers(client, db_session)
     customer = _create_user(
         db_session,
@@ -214,11 +204,14 @@ def test_platform_owner_can_update_deactivate_and_reactivate_client(
         json={**payload, "email": other_user.email, "is_active": True},
     )
     assert duplicate_email.status_code == 409
-    assert client.patch(
-        f"/api/v1/platform/clients/{other_user.id}",
-        headers=platform_headers,
-        json=payload,
-    ).status_code == 404
+    assert (
+        client.patch(
+            f"/api/v1/platform/clients/{other_user.id}",
+            headers=platform_headers,
+            json=payload,
+        ).status_code
+        == 404
+    )
 
     disabled = client.patch(
         f"/api/v1/platform/clients/{customer.id}",
@@ -231,21 +224,22 @@ def test_platform_owner_can_update_deactivate_and_reactivate_client(
     assert disabled.json()["email"] == "updated-client@example.com"
     assert disabled.json()["is_active"] is False
     assert client.get("/api/v1/auth/me", headers=client_headers).status_code == 401
-    assert client.post(
-        "/api/v1/auth/login",
-        json={
-            "email": "updated-client@example.com",
-            "password": "securepassword1",
-        },
-    ).status_code == 401
+    assert (
+        client.post(
+            "/api/v1/auth/login",
+            json={
+                "email": "updated-client@example.com",
+                "password": "securepassword1",
+            },
+        ).status_code
+        == 401
+    )
     stored_customer = db_session.get(User, customer.id)
     assert stored_customer is not None
     assert stored_customer.role == UserRole.CLIENT
     assert stored_customer.is_active is False
     assert db_session.get(Vehicle, vehicle.id) is not None
-    listed_clients = client.get(
-        "/api/v1/platform/clients", headers=platform_headers
-    ).json()
+    listed_clients = client.get("/api/v1/platform/clients", headers=platform_headers).json()
     assert len(listed_clients) == 1
     assert listed_clients[0]["id"] == str(customer.id)
     assert listed_clients[0]["is_active"] is False
@@ -258,18 +252,19 @@ def test_platform_owner_can_update_deactivate_and_reactivate_client(
 
     assert reactivated.status_code == 200, reactivated.text
     assert reactivated.json()["is_active"] is True
-    assert client.post(
-        "/api/v1/auth/login",
-        json={
-            "email": "updated-client@example.com",
-            "password": "securepassword1",
-        },
-    ).status_code == 200
+    assert (
+        client.post(
+            "/api/v1/auth/login",
+            json={
+                "email": "updated-client@example.com",
+                "password": "securepassword1",
+            },
+        ).status_code
+        == 200
+    )
 
 
-def test_platform_owner_can_edit_and_deactivate_owner_without_changing_lots(
-    client, db_session
-):
+def test_platform_owner_can_edit_and_deactivate_owner_without_changing_lots(client, db_session):
     platform_owner, platform_headers = _platform_headers(client, db_session)
     owner = _create_user(
         db_session,
@@ -291,16 +286,19 @@ def test_platform_owner_can_edit_and_deactivate_owner_without_changing_lots(
         },
     )
     assert duplicate_email.status_code == 409
-    assert client.patch(
-        f"/api/v1/platform/owners/{platform_owner.id}",
-        headers=platform_headers,
-        json={
-            "name": "Platform owner",
-            "surname": "Test",
-            "email": platform_owner.email,
-            "is_active": False,
-        },
-    ).status_code == 404
+    assert (
+        client.patch(
+            f"/api/v1/platform/owners/{platform_owner.id}",
+            headers=platform_headers,
+            json={
+                "name": "Platform owner",
+                "surname": "Test",
+                "email": platform_owner.email,
+                "is_active": False,
+            },
+        ).status_code
+        == 404
+    )
 
     disabled = client.patch(
         f"/api/v1/platform/owners/{owner.id}",
@@ -333,10 +331,13 @@ def test_platform_owner_can_edit_and_deactivate_owner_without_changing_lots(
 
     assert reactivated.status_code == 200, reactivated.text
     assert reactivated.json()["is_active"] is True
-    assert client.post(
-        "/api/v1/auth/login",
-        json={"email": "updated-owner@example.com", "password": "securepassword1"},
-    ).status_code == 200
+    assert (
+        client.post(
+            "/api/v1/auth/login",
+            json={"email": "updated-owner@example.com", "password": "securepassword1"},
+        ).status_code
+        == 200
+    )
 
 
 def test_platform_owner_can_edit_and_toggle_parking_lot(client, db_session):
@@ -366,11 +367,14 @@ def test_platform_owner_can_edit_and_toggle_parking_lot(client, db_session):
         json=payload,
     )
 
-    assert client.patch(
-        f"/api/v1/platform/parking-lots/{lot['id']}",
-        headers=owner_headers,
-        json=payload,
-    ).status_code == 403
+    assert (
+        client.patch(
+            f"/api/v1/platform/parking-lots/{lot['id']}",
+            headers=owner_headers,
+            json=payload,
+        ).status_code
+        == 403
+    )
     assert disabled.status_code == 200, disabled.text
     assert disabled.json()["name"] == "Updated parking"
     assert disabled.json()["owner_id"] == str(owner.id)
@@ -386,9 +390,7 @@ def test_platform_owner_can_edit_and_toggle_parking_lot(client, db_session):
     assert conflict.status_code == 409
     listed_lot = next(
         item
-        for item in client.get(
-            "/api/v1/platform/parking-lots", headers=platform_headers
-        ).json()
+        for item in client.get("/api/v1/platform/parking-lots", headers=platform_headers).json()
         if item["id"] == lot["id"]
     )
     assert listed_lot["name"] == "Updated parking"
@@ -400,7 +402,4 @@ def test_platform_owner_can_edit_and_toggle_parking_lot(client, db_session):
     )
     assert activated.status_code == 200, activated.text
     assert activated.json()["is_active"] is True
-    assert any(
-        item["id"] == lot["id"]
-        for item in client.get("/api/v1/parking-lots").json()
-    )
+    assert any(item["id"] == lot["id"] for item in client.get("/api/v1/parking-lots").json())

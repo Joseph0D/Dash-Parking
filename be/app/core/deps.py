@@ -6,6 +6,7 @@ Para qué: Sustento de RN-021 — cada endpoint sensible valida explícitamente 
 Impacto: Si estas dependencias fallan silenciosamente, un cliente podría acceder a endpoints
          de administrador (tarifas, reportes, eliminar registros).
 """
+
 from __future__ import annotations
 
 import uuid
@@ -83,16 +84,12 @@ def accessible_parking_lot_ids(db: Session, user: User) -> set[uuid.UUID]:
         return set()
     return set(
         db.execute(
-            select(ParkingLotMember.parking_lot_id).where(
-                ParkingLotMember.user_id == user.id
-            )
+            select(ParkingLotMember.parking_lot_id).where(ParkingLotMember.user_id == user.id)
         ).scalars()
     )
 
 
-def require_parking_lot_access(
-    db: Session, user: User, parking_lot_id: uuid.UUID
-) -> None:
+def require_parking_lot_access(db: Session, user: User, parking_lot_id: uuid.UUID) -> None:
     if parking_lot_id not in accessible_parking_lot_ids(db, user):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

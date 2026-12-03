@@ -2,6 +2,7 @@
 Router: rates.py
 Qué: Administración de tarifas por tipo de vehículo (RF-007). Solo administrador (RN-012).
 """
+
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends
@@ -31,7 +32,9 @@ def upsert_rate(
     db: Session = Depends(get_db),
 ) -> RateResponse:
     """Crea o actualiza la tarifa vigente de un tipo de vehículo (RN-013: una vigente por tipo)."""
-    rate = db.execute(select(Rate).where(Rate.vehicle_type == payload.vehicle_type)).scalar_one_or_none()
+    rate = db.execute(
+        select(Rate).where(Rate.vehicle_type == payload.vehicle_type)
+    ).scalar_one_or_none()
     if rate is None:
         rate = Rate(vehicle_type=payload.vehicle_type, price_per_hour=payload.price_per_hour)
         db.add(rate)

@@ -1,4 +1,5 @@
 """Schemas para la administración global de dueños y parqueaderos."""
+
 from __future__ import annotations
 
 import uuid
@@ -38,9 +39,7 @@ class PlatformClientUpdateRequest(BaseModel):
             raise ValueError("Ingresa al menos dos caracteres")
         return value
 
-    @field_validator(
-        "surname", "document_type", "document_number", "phone", mode="before"
-    )
+    @field_validator("surname", "document_type", "document_number", "phone", mode="before")
     @classmethod
     def trim_optional_fields(cls, value: str | None) -> str | None:
         if value is not None and not isinstance(value, str):

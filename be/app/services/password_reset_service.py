@@ -1,10 +1,11 @@
 """Creación, envío y consumo seguro de tokens de restablecimiento de contraseña."""
+
 from __future__ import annotations
 
 import hashlib
 import hmac
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from fastapi import BackgroundTasks
 from sqlalchemy import delete, func, select, text, update
@@ -22,7 +23,8 @@ ATTEMPTS_PER_EMAIL = 3
 ATTEMPTS_PER_IP = 10
 ATTEMPT_RETENTION = timedelta(days=1)
 GENERIC_REQUEST_MESSAGE = (
-    "Si el correo está asociado a una cuenta, recibirás instrucciones para restablecer la contraseña."
+    "Si el correo está asociado a una cuenta, recibirás "
+    "instrucciones para restablecer la contraseña."
 )
 RESET_SUCCESS_MESSAGE = "La contraseña se restableció correctamente. Ya puedes iniciar sesión."
 
@@ -56,7 +58,7 @@ def request_password_reset(
     client_ip: str,
     background_tasks: BackgroundTasks,
 ) -> None:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     normalized_email = email.strip().lower()
     email_hash = _privacy_hash(f"email:{normalized_email}")
     ip_hash = _privacy_hash(f"ip:{client_ip}")
@@ -67,9 +69,7 @@ def request_password_reset(
         )
     )
     db.execute(
-        delete(PasswordResetToken).where(
-            PasswordResetToken.expires_at < now - ATTEMPT_RETENTION
-        )
+        delete(PasswordResetToken).where(PasswordResetToken.expires_at < now - ATTEMPT_RETENTION)
     )
 
     cutoff = now - RATE_WINDOW
@@ -125,7 +125,7 @@ def request_password_reset(
 
 
 def reset_password(db: Session, token: str, new_password: str) -> None:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
     reset_token = db.execute(
         select(PasswordResetToken)

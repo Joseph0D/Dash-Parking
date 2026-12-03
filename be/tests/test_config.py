@@ -41,9 +41,7 @@ def test_parking_database_url_is_normalized_for_psycopg(raw_url: str):
         parking_database_url=raw_url,
     )
 
-    expected = (
-        "postgresql+psycopg://parking:secret@db.example.test/parking_v2?sslmode=require"
-    )
+    expected = "postgresql+psycopg://parking:secret@db.example.test/parking_v2?sslmode=require"
     assert settings.database_url == expected
     assert settings.parking_database_url == expected
 
@@ -54,6 +52,13 @@ def test_production_requires_tls_for_database_connection():
     )
 
     with pytest.raises(ValueError, match="sslmode"):
+        settings.validate_production_config()
+
+
+def test_production_rejects_localhost_reset_links():
+    settings = _production_settings(frontend_base_url="http://localhost:5173")
+
+    with pytest.raises(ValueError, match="FRONTEND_BASE_URL"):
         settings.validate_production_config()
 
 
@@ -84,9 +89,7 @@ def test_production_startup_does_not_create_tables(monkeypatch):
     from app import main
 
     monkeypatch.setattr(main.settings, "app_env", "production")
-    monkeypatch.setattr(
-        type(main.settings), "validate_production_config", lambda _self: None
-    )
+    monkeypatch.setattr(type(main.settings), "validate_production_config", lambda _self: None)
     monkeypatch.setattr(
         main.Base.metadata,
         "create_all",

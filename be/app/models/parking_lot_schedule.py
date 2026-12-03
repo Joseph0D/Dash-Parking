@@ -1,4 +1,5 @@
 """Horario semanal del parqueadero; puede marcar días cerrados o de operación 24/7."""
+
 from __future__ import annotations
 
 import uuid
@@ -42,4 +43,4 @@ class ParkingLotSchedule(Base):
     is_closed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     is_24_hours: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
-    parking_lot: Mapped["ParkingLot"] = relationship(back_populates="schedules")  # noqa: F821
+    parking_lot: Mapped[ParkingLot] = relationship(back_populates="schedules")  # noqa: F821

@@ -35,9 +35,7 @@ from app.services.reservation_service import (
 router = APIRouter(prefix="/api/v1/reservations", tags=["reservations"])
 
 
-@router.post(
-    "", response_model=ReservationResponse, status_code=status.HTTP_201_CREATED
-)
+@router.post("", response_model=ReservationResponse, status_code=status.HTTP_201_CREATED)
 def create(
     payload: ReservationCreateRequest,
     current_user: User = Depends(get_current_user),
@@ -45,9 +43,7 @@ def create(
 ) -> ReservationResponse:
     vehicle = db.get(Vehicle, payload.vehicle_id)
     if vehicle is None or vehicle.owner_id != current_user.id:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Vehículo no encontrado"
-        )
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Vehículo no encontrado")
     parking_lot = db.get(ParkingLot, payload.parking_lot_id)
     if parking_lot is None or not parking_lot.is_active:
         raise HTTPException(
@@ -68,9 +64,7 @@ def create(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
         ) from exc
     except NoAvailableSpotForReservationError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
-        ) from exc
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
     return ReservationResponse.model_validate(reservation)
 
@@ -104,15 +98,11 @@ def cancel(
 ) -> ReservationResponse:
     reservation = db.get(Reservation, reservation_id)
     if reservation is None or reservation.vehicle.owner_id != current_user.id:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Reserva no encontrada"
-        )
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Reserva no encontrada")
     try:
         return ReservationResponse.model_validate(cancel_reservation(db, reservation))
     except ReservationCannotBeCancelledError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT, detail=str(exc)
-        ) from exc
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
 
 @router.get("", response_model=list[ReservationResponse])

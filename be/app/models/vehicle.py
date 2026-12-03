@@ -8,10 +8,11 @@ Nota de migración: en el Sprint 0 este archivo contenía una entidad de dominio
 (dataclass, sin persistencia). Este entregable la reemplaza por el modelo ORM real sobre
 PostgreSQL, cumpliendo RNF-004.3 (almacenamiento permanente).
 """
+
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import DateTime, Enum, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -32,7 +33,9 @@ class Vehicle(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(GUID(), primary_key=True, default=uuid.uuid4)
     plate: Mapped[str | None] = mapped_column(String(10), nullable=True, index=True)
-    vehicle_type: Mapped[VehicleType] = mapped_column(Enum(VehicleType, name="vehicle_type"), nullable=False)
+    vehicle_type: Mapped[VehicleType] = mapped_column(
+        Enum(VehicleType, name="vehicle_type"), nullable=False
+    )
     vehicle_category_id: Mapped[uuid.UUID | None] = mapped_column(
         GUID(),
         ForeignKey("vehicle_categories.id", name="fk_vehicles_vehicle_category"),
@@ -42,7 +45,9 @@ class Vehicle(Base):
     model: Mapped[str | None] = mapped_column(String(120), nullable=True)
     color: Mapped[str | None] = mapped_column(String(60), nullable=True)
     owner_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("users.id"), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
+    )
 
-    owner: Mapped["User"] = relationship(back_populates="vehicles")  # noqa: F821
-    vehicle_category: Mapped["VehicleCategory | None"] = relationship()  # noqa: F821
+    owner: Mapped[User] = relationship(back_populates="vehicles")  # noqa: F821
+    vehicle_category: Mapped[VehicleCategory | None] = relationship()  # noqa: F821

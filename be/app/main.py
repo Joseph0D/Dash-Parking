@@ -11,11 +11,16 @@ producción, el contenedor aplica primero las migraciones versionadas y el servi
 esquema al arrancar.
 """
 
-from fastapi import FastAPI
+import logging
+
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.database import Base, engine
+from app.database import Base, engine, get_db
 from app.models import *  # noqa: F401,F403  — registra todos los modelos antes de create_all
 from app.routers import (
     accounts,
@@ -34,6 +39,8 @@ from app.routers import (
     staff,
     vehicles,
 )
+
+logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="Dash Parking API",
@@ -77,5 +84,19 @@ app.include_router(reports.router)
 
 @app.get("/health", tags=["health"])
 def health_check() -> dict[str, str]:
-    """Endpoint de verificación de salud del servicio (usado por el healthcheck de Docker)."""
+    """Comprueba que el proceso HTTP está activo, sin depender de servicios externos."""
     return {"status": "ok"}
+
+
+@app.get("/ready", tags=["health"])
+def readiness_check(db: Session = Depends(get_db)) -> dict[str, str]:
+    """Comprueba que el servicio puede consultar PostgreSQL antes de recibir tráfico."""
+    try:
+        db.execute(text("SELECT 1"))
+    except SQLAlchemyError as exc:
+        logger.error("Database readiness check failed (%s)", type(exc).__name__)
+        raise HTTPException(
+            status_code=503,
+            detail="La base de datos no está disponible",
+        ) from exc
+    return {"status": "ok", "database": "ok"}

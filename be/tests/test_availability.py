@@ -1,5 +1,6 @@
 """Disponibilidad pública desde el catálogo UUID y horarios semanales."""
-from datetime import datetime, time, timedelta, timezone
+
+from datetime import UTC, datetime, time, timedelta
 
 import pytest
 
@@ -91,7 +92,7 @@ def test_normalize_window_assumes_bogota_for_naive_values():
     start, end = service.normalize_window(tomorrow_at(10), tomorrow_at(11))
     assert start.hour == 15
     assert end.hour == 16
-    assert start.tzinfo == timezone.utc
+    assert start.tzinfo == UTC
 
 
 def test_lots_and_vehicle_types_come_from_uuid_catalog(client, db_session):
@@ -129,7 +130,9 @@ def test_spaces_and_price_are_calculated_for_requested_window(client, db_session
 def test_incomplete_schedule_is_reported_but_availability_remains_readable(client, db_session):
     lot, category = seed_lot(db_session, configured=False)
     listed = client.get("/api/v1/parking-lots").json()
-    assert next(item for item in listed if item["id"] == str(lot.id))["schedule_configured"] is False
+    assert (
+        next(item for item in listed if item["id"] == str(lot.id))["schedule_configured"] is False
+    )
 
     response = client.get(
         f"/api/v1/parking-lots/{lot.id}/spaces",
